@@ -14,9 +14,7 @@ import { Starfield } from './Starfield';
 import { GalaxyWorld } from './worlds/GalaxyWorld';
 import { TreeWorld } from './worlds/TreeWorld';
 import { CityWorld } from './worlds/CityWorld';
-import { skinDef, styleId, THEME_WORLDS, worldDef, type SkinDef } from '../cosmetics/catalog';
-import { CyberpunkScenery } from './worlds/CyberpunkScenery';
-import { VolcanoScenery } from './worlds/VolcanoScenery';
+import { skinDef, styleId, worldDef, type SkinDef } from '../cosmetics/catalog';
 import { windowTexture } from '../cosmetics/windows';
 import { activeLook, shopStore } from '../state/shop';
 import { historyStore } from '../state/history';
@@ -161,8 +159,7 @@ export function CodeSculpture({ model, layout, mode, overlay, selectedId, active
   const skin = skinDef(skinId);
   // Cables are hidden during the time-lapse (their ends may not exist yet).
   const historyOn = useStoreSelector(historyStore, (s) => s.open && !!s.data);
-  // A themed skin (Volcanic, Cyberpunk) brings its own map: sky, weather and scenery.
-  const world = skin.theme ? THEME_WORLDS[skin.theme] : worldDef(worldId);
+  const world = worldDef(worldId);
   const city = mode === 'city';
   const ramp = city ? skin.ramp : null;
 
@@ -229,8 +226,6 @@ export function CodeSculpture({ model, layout, mode, overlay, selectedId, active
       <ShootingStars />
       <Ground mode={mode} radius={layout.radius} />
       <CityScenery plan={cityPlan} visible={mode === 'city'} world={world} />
-      {skin.theme === 'volcanic' && <VolcanoScenery visible={city} radius={settle(layout.mode === 'city' ? layout.radius : 12)} />}
-      {skin.theme === 'cyberpunk' && <CyberpunkScenery visible={city} radius={settle(layout.mode === 'city' ? layout.radius : 12)} />}
       <GalaxyWorld visible={mode === 'galaxy'} radius={settle(layout.mode === 'galaxy' ? layout.radius : 12)} lowPower={LOW_POWER} />
       <TreeWorld visible={mode === 'tree'} radius={settle(layout.mode === 'tree' ? layout.radius : 10)} height={settle(layout.mode === 'tree' ? layout.center[1] * 2 : 8)} lowPower={LOW_POWER} />
       {/* Always mounted (one hidden twig outside the tree view) so the bark shader stays compiled. */}

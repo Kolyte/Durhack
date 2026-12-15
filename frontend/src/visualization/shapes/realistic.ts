@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { FileInfo } from '../../model/repoModel';
-import type { ThemeId } from '../../cosmetics/catalog';
 import { withBeacon, type BuildingTraits, type Part, type ShapeRecipe } from './geometry';
 
 /**
@@ -14,7 +13,7 @@ import { withBeacon, type BuildingTraits, type Part, type ShapeRecipe } from './
  * the overlay colour, and they all light up when the file's note plays.
  */
 
-export type FacadeId = 'brick' | 'office' | 'stone' | 'glass' | 'hall' | 'basalt' | 'cyber';
+export type FacadeId = 'brick' | 'office' | 'stone' | 'glass' | 'hall';
 
 /** Height of one floor in world units. */
 export const FLOOR_H = 0.11;
@@ -30,9 +29,6 @@ const FACADES: Record<FacadeId, { cols: number; rows: number; tileW: number; til
   stone: { cols: 6, rows: 6, tileW: FLOOR_H * 6, tileH: FLOOR_H * 6, file: 'png' },
   glass: { cols: 8, rows: 12, tileW: FLOOR_H * 12, tileH: FLOOR_H * 12, file: 'png' },
   hall: { cols: 8, rows: 1, tileW: 0.32, tileH: 0.16, file: 'png' },
-  // Themed maps: Volcanic (charcoal basalt, lava-lit windows) and Cyberpunk (dark glass, neon strips).
-  basalt: { cols: 6, rows: 6, tileW: FLOOR_H * 6, tileH: FLOOR_H * 6, file: 'png' },
-  cyber: { cols: 8, rows: 8, tileW: FLOOR_H * 8, tileH: FLOOR_H * 8, file: 'png' },
 };
 
 interface FacadeTextures {
@@ -243,11 +239,7 @@ interface Section {
 }
 
 /** Stacks sections; each gets a cornice ledge and a neon band. Heights snap to whole floors. */
-/** The facade actually used: a themed map swaps every facade for its own (see realisticCity). */
-let themed: (f: FacadeId) => FacadeId = (f) => f;
-
 function tower(facade: FacadeId, sections: Section[], parts: Part[], ledges = true): number {
-  facade = themed(facade);
   let y = 0;
   for (const s of sections) {
     const h = Math.max(FLOOR_H, Math.round(s.h / FLOOR_H) * FLOOR_H);
@@ -264,21 +256,10 @@ function tower(facade: FacadeId, sections: Section[], parts: Part[], ledges = tr
 const seedOf = (h: number, w: number) => Math.floor((h * 977 + w * 613) * 1000) % 997;
 
 /** Realistic classic-skyline buildings. Modules keep their landmark tower (null). */
-export function realisticCity(kind: FileInfo['kind'], h: number, w: number, traits: BuildingTraits, theme?: ThemeId): ShapeRecipe | null {
-  themed = theme === 'volcanic' ? () => 'basalt' : theme === 'cyberpunk' ? () => 'cyber' : (f) => f;
-  const r = realisticInner(kind, h, w, traits, theme);
-  themed = (f) => f;
-  return r;
-}
-
-function realisticInner(kind: FileInfo['kind'], h: number, w: number, traits: BuildingTraits, theme?: ThemeId): ShapeRecipe | null {
+export function realisticCity(kind: FileInfo['kind'], h: number, w: number, traits: BuildingTraits): ShapeRecipe | null {
   const seed = seedOf(h, w);
   const parts: Part[] = [];
-  const recipe = (facade: FacadeId, anchorY: number): ShapeRecipe => {
-    if (theme === 'volcanic') volcanicExtras(parts, w, seed);
-    return { anchorY, parts, facade: themed(facade), floorH: FLOOR_H, trim: theme === 'volcanic' ? '#2a211d' : undefined };
-  };
-  if (theme === 'cyberpunk' && (kind === 'source' || kind === 'module')) return withBeacon(cyberTower(h, w, traits.complexity, seed, kind === 'module'), traits);
+  const recipe = (facade: FacadeId, anchorY: number): ShapeRecipe => ({ anchorY, parts, facade, floorH: FLOOR_H });
   switch (kind) {
     case 'module': {
       // Landmark: a round glass tower on a stone drum, with a crown, a glass dome, a spire and a
@@ -414,79 +395,4 @@ function source(
   parts.push(...plant(tw, top, seed));
   parts.push({ geometry: new THREE.CylinderGeometry(0.01, 0.015, 0.5, 6), mat: 'accent', position: [tw * 0.15, top + 0.35, 0] });
   return recipe(facade, top + 0.6);
-}
-
-// ---------- Themed maps ----------
-
-/** Volcanic: a glowing magma seam round the foot of every building and two smoking vents on the roof line. */
-function volcanicExtras(parts: Part[], w: number, seed: number) {
-  parts.push(band(w * 1.02, w * 0.92, 0.015));
-  for (let i = 0; i < 2; i++) {
-    const a = seed * 0.7 + i * 2.6;
-    parts.push({ geometry: new THREE.CylinderGeometry(w * 0.05, w * 0.07, 0.12, 8).deleteAttribute('uv'), mat: 'roof', position: [Math.cos(a) * w * 0.3, 0.06, Math.sin(a) * w * 0.3] });
-  }
-}
-
-/**
- * Cyberpunk megatower: stacked blocks that jut out over each other, neon bands at every step,
- * vertical neon signs hanging off the facade, and an antenna mast with a turning holo ring. More
- * complex code stacks more blocks; modules are the tallest, with a crown of signs.
- */
-function cyberTower(h: number, w: number, cx: number, seed: number, module: boolean): ShapeRecipe {
-  const parts: Part[] = [];
-  const rnd = (k: number) => {
-    const x = Math.sin(seed * 12.9898 + k * 78.233) * 43758.5453;
-    return x - Math.floor(x);
-  };
-  const blocks = module ? 5 : 2 + Math.round(cx * 3);
-  const total = module ? Math.max(2.2, h * 1.15) : Math.max(0.6, h);
-  let y = 0;
-  let topW = w;
-  let topOff: [number, number] = [0, 0];
-  for (let i = 0; i < blocks; i++) {
-    const bw = w * (i === 0 ? 1 : 0.62 + rnd(i) * 0.38);
-    const bd = bw * (0.75 + rnd(i + 9) * 0.3);
-    const ox = i === 0 ? 0 : (rnd(i + 3) - 0.5) * w * 0.3;
-    const oz = i === 0 ? 0 : (rnd(i + 5) - 0.5) * w * 0.3;
-    const bh = Math.max(FLOOR_H, Math.round(((total / blocks) * (0.75 + rnd(i + 7) * 0.5)) / FLOOR_H) * FLOOR_H);
-    parts.push({ geometry: walls(rect(bw, bd), y, bh, 'cyber').translate(ox, 0, oz), mat: 'real' });
-    y += bh;
-    const cap = slab(rect(bw * 1.04, bd * 1.04), y, 0.03);
-    cap.geometry.translate(ox, 0, oz);
-    parts.push(cap);
-    const b = band(bw, bd, y + 0.015);
-    b.geometry.translate(ox, 0, oz);
-    parts.push(b);
-    // A vertical neon sign on one face of the lower blocks.
-    if (i < blocks - 1 && rnd(i + 11) > 0.25) {
-      const sh = Math.min(bh * 0.8, 0.9), sw = sh * 0.22;
-      const face = Math.floor(rnd(i + 13) * 4);
-      const g = signPlane(sw, sh, Math.floor(rnd(i + 17) * 4));
-      const along = (rnd(i + 19) - 0.5) * (face % 2 ? bd : bw) * 0.6;
-      const off = (face % 2 ? bw : bd) / 2 + sw * 0.5;
-      const [px, pz, ry] = face === 0 ? [along, off, 0] : face === 1 ? [off, along, Math.PI / 2] : face === 2 ? [along, -off, Math.PI] : [-off, along, -Math.PI / 2];
-      parts.push({ geometry: g, mat: 'sign', position: [ox + px, y - bh / 2, oz + pz], rotation: [0, ry, 0] });
-    }
-    topW = bw;
-    topOff = [ox, oz];
-  }
-  // Roof: antenna mast, a blinking tip and a turning holo ring.
-  const mast = 0.4 + cx * 0.6 + (module ? 0.5 : 0);
-  parts.push({ geometry: new THREE.CylinderGeometry(0.01, 0.02, mast, 6), mat: 'accent', position: [topOff[0], y + mast / 2, topOff[1]] });
-  parts.push({ geometry: new THREE.TorusGeometry(topW * 0.42, 0.012, 6, 40), mat: 'accent', position: [topOff[0], y + 0.12, topOff[1]], rotation: [Math.PI / 2, 0, 0], spin: true });
-  if (module) {
-    for (let k = 0; k < 4; k++) {
-      const g = signPlane(topW * 0.5, 0.18, k);
-      parts.push({ geometry: g.rotateZ(Math.PI / 2), mat: 'sign', position: [topOff[0] + Math.sin((k * Math.PI) / 2) * topW * 0.53, y + 0.1, topOff[1] + Math.cos((k * Math.PI) / 2) * topW * 0.53], rotation: [0, (k * Math.PI) / 2, 0] });
-    }
-  }
-  return { anchorY: y + mast, parts, facade: 'cyber', floorH: FLOOR_H, trim: '#151826' };
-}
-
-/** A sign panel showing one of the four signs in the sign atlas (see FileShape's sign material). */
-function signPlane(w: number, h: number, variant: number): THREE.BufferGeometry {
-  const g = new THREE.PlaneGeometry(w, h);
-  const uv = g.getAttribute('uv');
-  for (let i = 0; i < uv.count; i++) uv.setX(i, (variant + uv.getX(i)) / 4);
-  return g;
 }

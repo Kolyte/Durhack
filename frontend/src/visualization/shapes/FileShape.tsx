@@ -7,7 +7,7 @@ import type { FileLayout } from '../layouts';
 import { livePositions, pulses, readDecay } from '../pulseBus';
 import { historyGrowth, historyState } from '../../state/history';
 import { complexityLevel } from '../../audio/composer';
-import { bodyMapFor, getFruitTexture, getSignTexture, getWhiteTexture, mergeStatic, shapeFor } from './geometry';
+import { bodyMapFor, getFruitTexture, getWhiteTexture, mergeStatic, shapeFor } from './geometry';
 import { createGlowMaterial } from './glow';
 import { noRaycast } from '../worlds/random';
 import type { SkinDef, StyleId } from '../../cosmetics/catalog';
@@ -78,8 +78,8 @@ export const FileShape = memo(function FileShape({ file, layout, mode, color, me
   const concurrent = file.concurrency > 0;
   const kit = useCityKit(mode === 'city' && (style === 'style.future' || style === 'style.kingdom'));
   const recipe = useMemo(
-    () => mergeStatic(shapeFor(file.kind, mode, h, s, footprint, { complexity: cxBucket, concurrent }, style, kit, skin.theme)),
-    [file.kind, mode, h, s, footprint, cxBucket, concurrent, style, kit, skin.theme],
+    () => mergeStatic(shapeFor(file.kind, mode, h, s, footprint, { complexity: cxBucket, concurrent }, style, kit)),
+    [file.kind, mode, h, s, footprint, cxBucket, concurrent, style, kit],
   );
   useEffect(() => () => recipe.parts.forEach((p) => p.geometry.dispose()), [recipe]);
 
@@ -131,8 +131,6 @@ export const FileShape = memo(function FileShape({ file, layout, mode, color, me
         toneMapped: false,
         clippingPlanes: [clip],
       }),
-      // Cyberpunk: neon signs (a shared atlas of four signs), glowing in the overlay colour.
-      sign: new THREE.MeshBasicMaterial({ map: getSignTexture(), transparent: true, side: THREE.DoubleSide, depthWrite: false, toneMapped: false, clippingPlanes: [clip] }),
       // Code Tree: a glossy fruit skin in the overlay colour.
       fruit: new THREE.MeshStandardMaterial({ map: getFruitTexture(), roughness: 0.32, metalness: 0, toneMapped: false, clippingPlanes: [clip] }),
       stone: new THREE.MeshStandardMaterial({
@@ -188,7 +186,6 @@ export const FileShape = memo(function FileShape({ file, layout, mode, color, me
       materials.stone.dispose();
       materials.planet.dispose();
       materials.fruit.dispose();
-      materials.sign.dispose();
       materials.ring.dispose();
     };
   }, [materials]);
@@ -249,7 +246,7 @@ export const FileShape = memo(function FileShape({ file, layout, mode, color, me
     const baseGlow = (0.12 + metric * 0.55) * softness * (file.analyzed ? 1 : 0.35);
     const extra = (emphasis === 'selected' ? 0.9 : emphasis === 'related' ? 0.4 : 0) + (hovered ? 0.3 : 0);
     const glow = (dim ? baseGlow * 0.15 : baseGlow) + pulse * 1.6 + extra;
-    const { body, accent, glow: halo, facade, real, planet, ring, fruit, sign } = matRef.current;
+    const { body, accent, glow: halo, facade, real, planet, ring, fruit } = matRef.current;
 
     // City façades: dark walls, windows lit in the metric colour (they flash when the note plays).
     // Elsewhere: a darker body with an emissive glow.
@@ -275,9 +272,6 @@ export const FileShape = memo(function FileShape({ file, layout, mode, color, me
     if (dim) real.color.multiplyScalar(0.35);
     real.emissive.copy(WARM).lerp(color, 0.55);
     real.emissiveIntensity = dim ? 0.15 : (0.55 + glow * 0.9) * skin.glow;
-    // Neon signs: bright, with the odd flicker.
-    const flicker = Math.sin(t * 23 + phase * 7) > 0.985 ? 0.35 : 1;
-    sign.color.copy(color).multiplyScalar((dim ? 0.3 : 1.6 + pulse * 1.5) * flicker);
     // Fruits: skin in the overlay colour, glowing from within when the file's note plays.
     fruit.color.copy(color).lerp(WHITE, 0.12).multiplyScalar(dim ? 0.3 : 1);
     fruit.emissive.copy(color);

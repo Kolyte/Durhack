@@ -22,14 +22,7 @@ export interface SkinDef {
   glow: number;
   /** Windows scroll downwards (Matrix code rain), in texture repeats per second. */
   scroll: number;
-  /**
-   * A whole map, not just colours: Volcanic brings volcanoes with lava flows and basalt towers,
-   * Cyberpunk neon megatowers with signs and flying traffic. Its own sky and weather replace the world's.
-   */
-  theme?: ThemeId;
 }
-
-export type ThemeId = 'volcanic' | 'cyberpunk';
 
 export interface SunDef {
   color: string;
@@ -75,10 +68,10 @@ const NEON_RAMP = null;
 
 export const SKINS: Record<string, SkinDef & Visual> = {
   'skin.neon': { windows: 'grid', ramp: NEON_RAMP, wall: null, roughness: 0.55, metalness: 0.5, glow: 1, scroll: 0, icon: Lightbulb, swatch: 'linear-gradient(135deg,#2dd4bf,#38bdf8,#a78bfa,#f472b6)' },
-  'skin.cyberpunk': { windows: 'scan', ramp: ['#22d3ee', '#818cf8', '#e879f9', '#ff2bd6'], wall: '#120a24', roughness: 0.25, metalness: 0.8, glow: 1.45, scroll: 0, theme: 'cyberpunk', icon: Cpu, swatch: 'linear-gradient(135deg,#0f0524,#ff2bd6 55%,#22d3ee)' },
+  'skin.cyberpunk': { windows: 'scan', ramp: ['#22d3ee', '#818cf8', '#e879f9', '#ff2bd6'], wall: '#120a24', roughness: 0.25, metalness: 0.8, glow: 1.45, scroll: 0, icon: Cpu, swatch: 'linear-gradient(135deg,#0f0524,#ff2bd6 55%,#22d3ee)' },
   'skin.gold': { windows: 'gold', ramp: ['#fde68a', '#fbbf24', '#f59e0b', '#fb923c'], wall: '#8a6a1f', roughness: 0.22, metalness: 0.95, glow: 1.1, scroll: 0, icon: Gem, swatch: 'linear-gradient(135deg,#78350f,#fbbf24 50%,#fef3c7)' },
   'skin.glacier': { windows: 'frost', ramp: ['#e0f2fe', '#bae6fd', '#7dd3fc', '#a5b4fc'], wall: '#b9d7ee', roughness: 0.15, metalness: 0.1, glow: 0.9, scroll: 0, icon: Snowflake, swatch: 'linear-gradient(135deg,#e0f2fe,#7dd3fc 55%,#6366f1)' },
-  'skin.volcanic': { windows: 'cracks', ramp: ['#f97316', '#ef4444', '#f59e0b', '#fde047'], wall: '#120c0c', roughness: 0.95, metalness: 0.05, glow: 1.6, scroll: 0, theme: 'volcanic', icon: Flame, swatch: 'linear-gradient(135deg,#0c0a09,#7f1d1d 45%,#f97316 75%,#fde047)' },
+  'skin.volcanic': { windows: 'cracks', ramp: ['#f97316', '#ef4444', '#f59e0b', '#fde047'], wall: '#120c0c', roughness: 0.95, metalness: 0.05, glow: 1.6, scroll: 0, icon: Flame, swatch: 'linear-gradient(135deg,#0c0a09,#7f1d1d 45%,#f97316 75%,#fde047)' },
   'skin.matrix': { windows: 'code', ramp: ['#14532d', '#16a34a', '#22c55e', '#86efac'], wall: '#020a04', roughness: 0.4, metalness: 0.6, glow: 1.5, scroll: 0.35, icon: Binary, swatch: 'linear-gradient(180deg,#020a04,#16a34a 60%,#86efac)' },
   'skin.candy': { windows: 'sprinkle', ramp: ['#f9a8d4', '#c4b5fd', '#93c5fd', '#fde68a'], wall: '#fbcfe8', roughness: 0.45, metalness: 0, glow: 0.85, scroll: 0, icon: Candy, swatch: 'linear-gradient(135deg,#fbcfe8,#c4b5fd 50%,#93c5fd)' },
 };
@@ -222,42 +215,6 @@ export const WORLDS: Record<string, WorldDef & Visual> = {
     rail: '#38bdf8',
     icon: Orbit,
     swatch: 'radial-gradient(circle at 70% 35%,#3b82f6 0 12px,#1e3a8a 13px,transparent 14px),linear-gradient(180deg,#000,#111827 70%,#6b7280)',
-  },
-};
-
-/** The sky, weather and ground of a themed map (they replace the chosen world while the skin is on). */
-export const THEME_WORLDS: Record<ThemeId, WorldDef> = {
-  volcanic: {
-    ...NIGHT,
-    sky: { top: '#12060a', horizon: '#b4320c', bottom: '#2a0a06' },
-    stars: false,
-    background: '#12060a',
-    fog: '#3a0f08',
-    weather: { kind: 'dust', color: '#fb923c', amount: 1 },
-    asphalt: '#17110f',
-    park: '#241510',
-    parkGlow: '#9a3412',
-    water: '#7c1d06',
-    waterGlow: '#f97316',
-    canopy: ['#3f2a1d', '#57311b', '#7c2d12'],
-    lamp: '#fb923c',
-    rail: '#f97316',
-  },
-  cyberpunk: {
-    ...NIGHT,
-    sky: { top: '#05010f', horizon: '#6d1b7b', bottom: '#120626' },
-    stars: false,
-    background: '#05010f',
-    fog: '#2a0b3d',
-    weather: { kind: 'rain', color: '#a5f3fc', amount: 1 },
-    asphalt: '#07060f',
-    park: '#120a24',
-    parkGlow: '#c026d3',
-    water: '#0b1440',
-    waterGlow: '#22d3ee',
-    canopy: ['#ff2bd6', '#22d3ee', '#a78bfa'],
-    lamp: '#ff2bd6',
-    rail: '#22d3ee',
   },
 };
 
