@@ -12,6 +12,7 @@ import { createGlowMaterial } from './glow';
 import { noRaycast } from '../worlds/random';
 import type { SkinDef, StyleId } from '../../cosmetics/catalog';
 import { windowTexture } from '../../cosmetics/windows';
+import { useCityKit } from './kenney';
 
 interface Props {
   file: FileInfo;
@@ -30,6 +31,8 @@ interface Props {
 }
 
 const DARK = new THREE.Color('#0b1226');
+/** At most how much brighter than the plain walls the kit's palette is shown, so its detail reads at night. */
+const FACADE_LIFT = 4.5;
 // Explicit defaults: React Three Fiber keeps a previous value when a prop disappears, so a part that
 // had a rotation/offset/scale in one view must be reset explicitly in the next.
 const ORIGIN: [number, number, number] = [0, 0, 0];
@@ -55,9 +58,10 @@ export const FileShape = memo(function FileShape({ file, layout, mode, color, me
   // Building style follows complexity (bucketed so it doesn't rebuild on tiny changes) and concurrency.
   const cxBucket = Math.round(complexityLevel(file.complexity) * 8) / 8;
   const concurrent = file.concurrency > 0;
+  const kit = useCityKit();
   const recipe = useMemo(
-    () => mergeStatic(shapeFor(file.kind, mode, h, s, footprint, { complexity: cxBucket, concurrent }, style)),
-    [file.kind, mode, h, s, footprint, cxBucket, concurrent, style],
+    () => mergeStatic(shapeFor(file.kind, mode, h, s, footprint, { complexity: cxBucket, concurrent }, style, kit)),
+    [file.kind, mode, h, s, footprint, cxBucket, concurrent, style, kit],
   );
   useEffect(() => () => recipe.parts.forEach((p) => p.geometry.dispose()), [recipe]);
 
@@ -70,9 +74,17 @@ export const FileShape = memo(function FileShape({ file, layout, mode, color, me
       body: new THREE.MeshStandardMaterial({ emissiveMap: getWhiteTexture(), toneMapped: false }),
       accent: new THREE.MeshStandardMaterial({ roughness: 0.3, metalness: 0.2, toneMapped: false }),
       glow: createGlowMaterial(),
+      // Model-kit buildings: the kit's palette for walls and frames, the glass glows like the windows above.
+      facade: new THREE.MeshStandardMaterial({ roughness: 0.75, metalness: 0.05, toneMapped: false }),
     }),
     [],
   );
+  useEffect(() => {
+    if (!kit) return;
+    materials.facade.map = kit.map;
+    materials.facade.emissiveMap = kit.glass;
+    materials.facade.needsUpdate = true;
+  }, [kit, materials]);
   useEffect(() => {
     const { body } = materials;
     body.emissiveMap = mode === 'city' ? windowTexture(skin.windows) : (bodyMapFor(file.kind, mode, cxBucket) ?? getWhiteTexture());
@@ -87,6 +99,7 @@ export const FileShape = memo(function FileShape({ file, layout, mode, color, me
       materials.body.dispose();
       materials.accent.dispose();
       materials.glow.dispose();
+      materials.facade.dispose();
     };
   }, [materials]);
 
@@ -133,7 +146,7 @@ export const FileShape = memo(function FileShape({ file, layout, mode, color, me
     const baseGlow = (0.12 + metric * 0.55) * softness * (file.analyzed ? 1 : 0.35);
     const extra = (emphasis === 'selected' ? 0.9 : emphasis === 'related' ? 0.4 : 0) + (hovered ? 0.3 : 0);
     const glow = (dim ? baseGlow * 0.15 : baseGlow) + pulse * 1.6 + extra;
-    const { body, accent, glow: halo } = matRef.current;
+    const { body, accent, glow: halo, facade } = matRef.current;
 
     // City façades: dark walls, windows lit in the metric colour (they flash when the note plays).
     // Elsewhere: a darker body with an emissive glow.
@@ -143,6 +156,12 @@ export const FileShape = memo(function FileShape({ file, layout, mode, color, me
     body.color.copy(tmpColor);
     body.emissive.copy(color);
     body.emissiveIntensity = city ? (glow * 2.2 + 0.25) * skin.glow : glow;
+    // Kit buildings show the palette's detail (frames, sills, roofs) tinted by the wall colour.
+    // Dark walls are lifted more than light ones (a pale skin like Candy stays as it is).
+    const lum = 0.2126 * tmpColor.r + 0.7152 * tmpColor.g + 0.0722 * tmpColor.b;
+    facade.color.copy(tmpColor).multiplyScalar(Math.min(FACADE_LIFT, Math.max(1, 0.22 / Math.max(lum, 0.001))));
+    facade.emissive.copy(color);
+    facade.emissiveIntensity = body.emissiveIntensity * 1.3;
     accent.color.copy(color).lerp(DARK, dim ? 0.8 : 0.2);
     accent.emissive.copy(color);
     accent.emissiveIntensity = dim ? 0.1 : glow * 1.2 + 0.25;

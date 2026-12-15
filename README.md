@@ -381,6 +381,10 @@ frontend/src/
 
 Tests: `cd backend && ./mvnw test` · `cd frontend && npm test` (composer/model) · `npm run lint` · `npm run build`
 
+## Credits
+
+Code City's classic buildings are stacked from [Kenney's Modular Buildings](https://kenney.nl/assets/modular-buildings) kit (CC0). The pieces Sonyx uses are packed into `frontend/public/models/city-kit.glb` (about 75 KB), with the kit's licence next to it. Each floor is four wall pieces, so bigger files get more floors, and complexity picks the pieces: single windows (simple), balconies and setbacks (moderate), glass offices (complex) and stepped towers of tall windows (very complex). Glass glows in the metric colour and flashes with the music, like the old windows did. If the file can't load, the city falls back to the procedural buildings. The shop's other building styles are unchanged.
+
 ## Ideas / next steps
 - Record/export the performance (Tone.Recorder → WAV)
 - Smarter import resolution (relative path resolution, tsconfig paths, Java packages)

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { StyleId } from '../../cosmetics/catalog';
 import { styledCity } from './styles';
+import { kenneyCity, type CityKit } from './kenney';
 import type { FileInfo } from '../../model/repoModel';
 import type { ViewMode } from '../../types';
 
@@ -225,9 +226,12 @@ export interface Part {
   geometry: THREE.BufferGeometry;
   /**
    * "body" is the main (windowed in City) material, "accent" a solid glow for crowns, rings, roofs,
-   * "glow" a soft additive halo (planet atmospheres, fireflies of light around blossoms).
+   * "glow" a soft additive halo (planet atmospheres, fireflies of light around blossoms),
+   * "facade" a textured piece of the Code City model kit (see kenney.ts).
    */
-  mat: 'body' | 'accent' | 'glow';
+  mat: 'body' | 'accent' | 'glow' | 'facade';
+  /** The geometry is shared (a model-kit piece): it is copied when merged, never disposed. */
+  shared?: boolean;
   position?: [number, number, number];
   rotation?: [number, number, number];
   scale?: [number, number, number];
@@ -268,8 +272,15 @@ export function shapeFor(
   footprint: number,
   traits: BuildingTraits = { complexity: 0.3, concurrent: false },
   style: StyleId = 'style.classic',
+  kit: CityKit | null = null,
 ): ShapeRecipe {
-  if (mode === 'city') return styledCity(style, kind, h, footprint, traits) ?? cityShape(kind, h, footprint, traits);
+  if (mode === 'city') {
+    return (
+      styledCity(style, kind, h, footprint, traits) ??
+      (kit && style === 'style.classic' ? kenneyCity(kit, kind, h, footprint, traits) : null) ??
+      cityShape(kind, h, footprint, traits)
+    );
+  }
   if (mode === 'tree') return treeShape(kind, s);
   return galaxyShape(kind, s, traits.complexity, traits.concurrent);
 }
@@ -586,7 +597,7 @@ export function mergeStatic(recipe: ShapeRecipe): ShapeRecipe {
   }
   // The originals were cloned above; free them.
   recipe.parts.forEach((p) => {
-    if (!p.spin && p.mat !== 'glow') p.geometry.dispose();
+    if (!p.spin && p.mat !== 'glow' && !p.shared) p.geometry.dispose();
   });
   return { anchorY: recipe.anchorY, parts: [...merged, ...kept] };
 }
