@@ -22,6 +22,8 @@ import { useStoreSelector } from '../state/store';
 import { ShootingStars } from './ShootingStars';
 import { LabelProjector } from './HubLabels';
 import { NowPlayingProjector } from '../components/NowPlaying';
+import { LibraryMoons } from './shapes/LibraryMoons';
+import type { Manifest } from '../types';
 import type { CityPlan, Layout } from './layouts';
 import { metricValue, PALETTE, rampColor, ROLE_TINT } from './palette';
 import { DependencyCable } from './shapes/DependencyCable';
@@ -38,6 +40,8 @@ interface Props {
   selectedId: string | null;
   activeGroup: string | null;
   tour: TourState;
+  /** Package manifests' libraries (moons in the galaxy). */
+  libraries?: Manifest[];
   onSelect: (id: string | null) => void;
   onHover: (id: string | null, x: number, y: number) => void;
   onTourInterrupt: () => void;
@@ -140,7 +144,7 @@ function ShaderWarmup({ token }: { token: string }) {
   return null;
 }
 
-export function CodeSculpture({ model, layout, mode, overlay, selectedId, activeGroup, tour, onSelect, onHover, onTourInterrupt, cityPlan }: Props) {
+export function CodeSculpture({ model, layout, mode, overlay, selectedId, activeGroup, tour, libraries, onSelect, onHover, onTourInterrupt, cityPlan }: Props) {
   const selected = selectedId ? model.files.get(selectedId) : undefined;
   const related = useMemo(
     () => new Set(selected ? [...selected.deps, ...selected.dependents] : []),
@@ -288,6 +292,7 @@ export function CodeSculpture({ model, layout, mode, overlay, selectedId, active
 
       <LabelProjector layout={layout} mode={mode} />
       <NowPlayingProjector />
+      <LibraryMoons libraries={libraries ?? []} mode={mode} />
       <CameraRig layout={layout} tour={tour} selectedId={selectedId} onInterrupt={onTourInterrupt} />
       <EffectComposer multisampling={MSAA}>
         {/* Ambient occlusion: soft contact shadows where buildings meet the ground and under ledges.

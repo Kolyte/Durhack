@@ -2227,3 +2227,37 @@ kbd { font: 11px var(--mono); padding: 1px 6px; border: 1px solid var(--border-s
   border-color: var(--accent);
   background: rgba(45, 212, 191, 0.1);
 }
+
+/* Libraries: in the inspector, and the hover tag on a library moon */
+.libs {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.libs__item {
+  font: 500 12px var(--mono, ui-monospace, monospace);
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(148, 163, 184, 0.12);
+  color: var(--text);
+}
+.libs__item--dev {
+  color: var(--muted);
+  background: transparent;
+  border: 1px dashed var(--border);
+}
+.lib-tag {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  border-color: rgba(203, 213, 225, 0.5);
+  box-shadow: none;
+}
+.lib-tag__kind {
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--muted);
+}

@@ -75,6 +75,14 @@ const ICONS = {
       <path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2" {...stroke} />
     </svg>
   ),
+  moons: (
+    <svg viewBox="0 0 24 24" aria-hidden>
+      <circle cx="12" cy="12" r="4" {...stroke} />
+      <circle cx="12" cy="12" r="8.5" {...stroke} strokeDasharray="1.5 3" />
+      <circle cx="20.5" cy="12" r="1.6" fill="currentColor" />
+      <circle cx="6" cy="6" r="1.2" fill="currentColor" />
+    </svg>
+  ),
   branch: (
     <svg viewBox="0 0 24 24" aria-hidden>
       <path d="M12 22V12M12 14l-6-6M12 12l5-7" {...stroke} />
@@ -98,6 +106,7 @@ const ROWS: Record<ViewMode, Row[]> = {
     ['sun', 'Stars', 'Each folder is a star with its files in orbit.'],
     ['planet', 'Planets', 'Each file is a planet: bigger means more code. Rings, moons and gas giants show complexity.'],
     ['cable', 'Light trails', 'A trail joins two files when one uses the other. The moving light follows the melody.'],
+    ['moons', 'Library moons', 'Small moons around package.json, pom.xml and friends are the libraries the project uses (hover one for its name).'],
     ['color', 'Colour', 'Planet glow is the overlay you pick under "Colour by".'],
   ],
   tree: [

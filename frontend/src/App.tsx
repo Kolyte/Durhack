@@ -30,6 +30,7 @@ import { TourGuide } from './components/TourGuide';
 import { HowToRead } from './components/HowToRead';
 import { seenHowTo } from './state/howto';
 import { NowPlayingCaption, NowPlayingTag } from './components/NowPlaying';
+import { LibraryTag } from './visualization/shapes/LibraryMoons';
 import { ViewControls } from './components/ViewControls';
 import { computeCodeDna } from './model/codeDna';
 import { buildRepoModel } from './model/repoModel';
@@ -43,7 +44,7 @@ import { computeLayout } from './visualization/layouts';
 import { HubLabelLayer } from './visualization/HubLabels';
 
 export default function App() {
-  const { nodes, edges, meta, phase, status, compose } = useComposeStream();
+  const { nodes, edges, libraries, meta, phase, status, compose } = useComposeStream();
   const [mode, setMode] = useState<ViewMode>('city');
   // Trying on or equipping a shop item shows Code City, where skins, buildings and worlds apply.
   const showCity = useStoreSelector(shopStore, (s) => s.showCity);
@@ -287,6 +288,7 @@ export default function App() {
           selectedId={selectedId}
           activeGroup={activeGroup}
           tour={tour}
+          libraries={libraries}
           onSelect={onSelect}
           onHover={onHover}
           onTourInterrupt={onTourInterrupt}
@@ -298,6 +300,7 @@ export default function App() {
 
       {hasRepo && <HubLabelLayer groups={model.groups} activeKey={activeGroup ?? selected?.group ?? null} />}
       {hasRepo && <NowPlayingTag model={model} />}
+      {hasRepo && <LibraryTag />}
       {hasRepo && !selected && !(compact && sheet) && <NowPlayingCaption model={model} />}
 
       {needsSound && (
@@ -350,7 +353,7 @@ export default function App() {
           {!compact && <MetricsPanel dna={dna} meta={meta} />}
           <HoverTooltip model={model} />
           {selected && (
-            <FileInspector file={selected} model={model} meta={meta} onSelect={setSelectedId} onClose={() => setSelectedId(null)} />
+            <FileInspector file={selected} model={model} meta={meta} manifest={libraries.find((l) => l.fileId === selected.id)} onSelect={setSelectedId} onClose={() => setSelectedId(null)} />
           )}
         </>
       )}

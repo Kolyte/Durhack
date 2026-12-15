@@ -230,9 +230,10 @@ export interface Part {
    * "glow" a soft additive halo (planet atmospheres, fireflies of light around blossoms),
    * "facade" a textured piece of the Code City model kit (see kenney.ts),
    * "real" a photographed facade and "roof" plain concrete or lacquer (realistic buildings, see
-   * realistic.ts), "tile" tinted roof tiles and "stone" paving (Chinese buildings, see chinese.ts).
+   * realistic.ts), "tile" tinted roof tiles and "stone" paving (Chinese buildings, see chinese.ts),
+   * "planet" a real planet surface and "ring" Saturn-style ring bands (galaxy).
    */
-  mat: 'body' | 'accent' | 'glow' | 'facade' | 'real' | 'roof' | 'tile' | 'stone';
+  mat: 'body' | 'accent' | 'glow' | 'facade' | 'real' | 'roof' | 'tile' | 'stone' | 'planet' | 'ring';
   /** The geometry is shared (a model-kit piece): it is copied when merged, never disposed. */
   shared?: boolean;
   position?: [number, number, number];
@@ -254,6 +255,8 @@ export interface ShapeRecipe {
   tile?: string;
   /** Colour of "roof" parts (default concrete grey; red lacquer for Chinese columns). */
   trim?: string;
+  /** Galaxy: which real planet surface the "planet" parts show. */
+  planet?: PlanetId;
 }
 
 /** Optional per-file traits that pick the City building style. */
@@ -429,47 +432,57 @@ function sourceBuilding(h: number, w: number, cx: number): ShapeRecipe {
 
 /** A sphere whose geometry is offset from its origin: spinning the mesh makes it orbit (moons). */
 function orbiter(distance: number, tilt: number, size: number): Part {
-  const g = new THREE.SphereGeometry(size, 12, 8).translate(distance, 0, 0);
-  return { geometry: g, mat: 'accent', rotation: [Math.PI / 2 + tilt, 0, 0], spin: true };
+  // A grey rocky moon (plain "roof" material, coloured by the recipe's trim).
+  const g = new THREE.SphereGeometry(size, 14, 10).translate(distance, 0, 0).deleteAttribute('uv');
+  return { geometry: g, mat: 'roof', rotation: [Math.PI / 2 + tilt, 0, 0], spin: true };
 }
 
-/** A flat planetary ring: a torus squashed into a disc, visible from above and below. */
-function planetRing(radius: number, width: number, tilt: number, spin = false): Part {
-  return {
-    geometry: new THREE.TorusGeometry(radius, width, 4, 48),
-    mat: 'accent',
-    rotation: [Math.PI / 2 + tilt, 0, 0],
-    scale: [1, 1, 0.07],
-    spin,
-  };
+/** A Saturn-style ring system: a flat annulus textured with real ring bands (u runs inside → outside). */
+function bandedRing(inner: number, outer: number, tilt: number): Part {
+  const g = new THREE.RingGeometry(inner, outer, 96, 1);
+  const pos = g.getAttribute('position');
+  const uv = g.getAttribute('uv');
+  for (let i = 0; i < pos.count; i++) {
+    const r = Math.hypot(pos.getX(i), pos.getY(i));
+    uv.setXY(i, (r - inner) / (outer - inner), 0.5);
+  }
+  return { geometry: g, mat: 'ring', rotation: [Math.PI / 2 + tilt, 0, 0] };
 }
 
-const atmosphere = (r: number): Part => ({ geometry: new THREE.SphereGeometry(r, 16, 12), mat: 'glow' });
+const atmosphere = (r: number): Part => ({ geometry: new THREE.SphereGeometry(r, 24, 16), mat: 'glow' });
+
+/** Real planet surfaces (Solar System Scope, CC BY 4.0): which one a file gets. */
+export type PlanetId = 'mercury' | 'venus' | 'earth' | 'mars' | 'jupiter' | 'saturn' | 'uranus' | 'neptune' | 'moon' | 'ceres' | 'eris' | 'haumea' | 'makemake';
+const ROCKY: PlanetId[] = ['mercury', 'mars', 'ceres', 'moon'];
+const TEMPERATE: PlanetId[] = ['earth', 'venus', 'eris', 'mars'];
+const GIANTS: PlanetId[] = ['neptune', 'uranus', 'jupiter', 'haumea', 'makemake'];
+const pick = <T,>(list: T[], s: number, cx: number) => list[Math.floor((s * 977 + cx * 613) * 1000) % list.length];
+const MOON_GREY = '#9aa0a8';
+
+/** A textured planet sphere, slowly turning on a tilted axis. */
+const globe = (r: number, tilt = 0.3): Part => ({ geometry: new THREE.SphereGeometry(r, 32, 20), mat: 'planet', rotation: [tilt, 0, 0.15] });
 
 function galaxyShape(kind: FileInfo['kind'], s: number, cx: number, concurrent: boolean): ShapeRecipe {
   switch (kind) {
-    case 'module':
-      // Gas giant: banded sphere, a wide double ring system and two moons.
+    case 'module': {
+      // Gas giant: Saturn with its banded rings, or Jupiter with faint rings; two moons.
+      const saturn = Math.floor(s * 1000) % 2 === 0;
       return {
         anchorY: 0,
+        planet: saturn ? 'saturn' : 'jupiter',
+        trim: MOON_GREY,
         parts: [
-          { geometry: new THREE.SphereGeometry(s * 1.15, 24, 16), mat: 'body', rotation: [0.35, 0, 0.2] },
-          atmosphere(s * 1.38),
-          planetRing(s * 2.0, s * 0.42, 0.35),
-          planetRing(s * 2.75, s * 0.18, 0.35),
+          globe(s * 1.15, 0.35),
+          atmosphere(s * 1.32),
+          saturn ? bandedRing(s * 1.45, s * 2.6, 0.35) : bandedRing(s * 1.6, s * 2.1, 0.35),
           orbiter(s * 3.4, 0.2, s * 0.2),
           orbiter(s * 4.2, -0.45, s * 0.14),
         ],
       };
+    }
     case 'config':
-      // Ice crystal asteroid.
-      return {
-        anchorY: 0,
-        parts: [
-          { geometry: new THREE.OctahedronGeometry(s, 0), mat: 'body', rotation: [0.4, 0.3, 0] },
-          { geometry: new THREE.OctahedronGeometry(s * 0.45, 0), mat: 'accent', position: [s * 0.9, s * 0.4, 0], rotation: [0.8, 0.2, 0.5] },
-        ],
-      };
+      // Small icy world.
+      return { anchorY: 0, planet: pick(['haumea', 'makemake', 'eris'] as PlanetId[], s, cx), parts: [globe(s * 0.8), atmosphere(s * 0.92)] };
     case 'test': {
       // Space station: a habitat ring with spokes around a glowing core.
       const r = s * 1.05;
@@ -486,14 +499,16 @@ function galaxyShape(kind: FileInfo['kind'], s: number, cx: number, concurrent: 
     }
     case 'docs':
       // A small cratered moon.
-      return { anchorY: 0, parts: [{ geometry: new THREE.SphereGeometry(s * 0.62, 16, 12), mat: 'body' }] };
+      return { anchorY: 0, planet: 'moon', parts: [globe(s * 0.62, 0.1)] };
     default: {
-      // Planets: rocky (simple code), ocean worlds (moderate) or banded gas worlds (complex), with an
-      // atmosphere; async code gets a ring, very complex code a moon.
-      const parts: Part[] = [{ geometry: new THREE.SphereGeometry(s, 20, 14), mat: 'body', rotation: [0.3, 0, 0.15] }, atmosphere(s * 1.22)];
-      if (concurrent) parts.push(planetRing(s * 1.8, s * 0.3, -0.3));
+      // Planets: rocky (simple code), Earth-like worlds (moderate) or ice and gas giants (complex),
+      // with an atmosphere glowing in the overlay colour; async code gets a ring, very complex a moon.
+      const planet = cx < 0.3 ? pick(ROCKY, s, cx) : cx < 0.6 ? pick(TEMPERATE, s, cx) : pick(GIANTS, s, cx);
+      const parts: Part[] = [globe(s), atmosphere(s * 1.14)];
+      // Async code: a ring system (banded like Saturn's, tinted by the overlay colour).
+      if (concurrent) parts.push(bandedRing(s * 1.35, s * 2.05, -0.3));
       if (cx > 0.6) parts.push(orbiter(s * 2.6, 0.3, s * 0.18));
-      return { anchorY: 0, parts };
+      return { anchorY: 0, planet, trim: MOON_GREY, parts };
     }
   }
 }

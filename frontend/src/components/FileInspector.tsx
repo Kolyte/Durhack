@@ -8,7 +8,7 @@ import type { FileInfo, RepoModel } from '../model/repoModel';
 import { accountStore, loadMe, openPricing } from '../state/account';
 import { cachedExplanation, explainWithGemini, GeminiError, geminiStatus, type GeminiExplanation } from '../state/gemini';
 import { useStore } from '../state/store';
-import type { RepoMeta } from '../types';
+import type { Manifest, RepoMeta } from '../types';
 
 const ROLE_LABEL: Record<FileInfo['kind'], string> = {
   source: 'Source file',
@@ -91,10 +91,13 @@ export function FileInspector({
   meta,
   onSelect,
   onClose,
+  manifest,
 }: {
   file: FileInfo;
   model: RepoModel;
   meta: RepoMeta | null;
+  /** Set when the file is a package manifest: the libraries it declares. */
+  manifest?: Manifest;
   onSelect: (id: string) => void;
   onClose: () => void;
 }) {
@@ -174,6 +177,27 @@ export function FileInspector({
                 <button className="link" onClick={() => onSelect(l.id)}>
                   <span className="links__dir">{l.dir}</span> {l.id.split('/').pop()}
                 </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {manifest && (
+        <>
+          <h3 className="panel__title">
+            Libraries ({manifest.dependencies.length}
+            {manifest.devDependencies.length > 0 && ` + ${manifest.devDependencies.length} for development`})
+          </h3>
+          <p className="note">In the Galaxy they orbit this file as moons.</p>
+          <ul className="libs">
+            {manifest.dependencies.map((d) => (
+              <li key={d} className="libs__item">
+                {d}
+              </li>
+            ))}
+            {manifest.devDependencies.map((d) => (
+              <li key={`dev-${d}`} className="libs__item libs__item--dev" title="Only used while developing or testing">
+                {d}
               </li>
             ))}
           </ul>

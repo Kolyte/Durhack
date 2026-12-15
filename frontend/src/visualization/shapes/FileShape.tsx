@@ -15,6 +15,7 @@ import { windowTexture } from '../../cosmetics/windows';
 import { createFacadeMaterial, useCityKit } from './kenney';
 import { applyFacade, createRealMaterial } from './realistic';
 import { chineseTextures } from './chinese';
+import { planetTexture, ringTexture } from './planets';
 
 interface Props {
   file: FileInfo;
@@ -39,6 +40,7 @@ const NO_CLIP = 1e6;
 const WARM = new THREE.Color('#ffd08a');
 /** Default colour of plain roof/trim parts (concrete). */
 const ROOF_GREY = '#59606e';
+const WHITE = new THREE.Color(1, 1, 1);
 /** Height of one floor of a kit building, per unit of footprint (kit floors are 0.63 × half the width). */
 const BUILD_FLOOR = 0.315;
 /** At most how much brighter than the plain walls the kit's palette is shown, so its detail reads at night. */
@@ -111,6 +113,24 @@ export const FileShape = memo(function FileShape({ file, layout, mode, color, me
         side: THREE.DoubleSide,
         clippingPlanes: [clip],
       }),
+      // Galaxy: a real planet surface (texture set per recipe), lit softly by the overlay colour, and
+      // Saturn-style ring bands.
+      planet: new THREE.MeshStandardMaterial({
+        map: planetTexture('moon'),
+        emissiveMap: planetTexture('moon'),
+        roughness: 0.9,
+        metalness: 0,
+        toneMapped: false,
+        clippingPlanes: [clip],
+      }),
+      ring: new THREE.MeshBasicMaterial({
+        map: ringTexture(),
+        transparent: true,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        toneMapped: false,
+        clippingPlanes: [clip],
+      }),
       stone: new THREE.MeshStandardMaterial({
         roughness: 0.85,
         clippingPlanes: [clip],
@@ -122,6 +142,11 @@ export const FileShape = memo(function FileShape({ file, layout, mode, color, me
   useEffect(() => {
     if (recipe.facade) applyFacade(materials.real, recipe.facade);
     materials.roof.color.set(recipe.trim ?? ROOF_GREY);
+    if (recipe.planet) {
+      const t = planetTexture(recipe.planet);
+      materials.planet.map = t;
+      materials.planet.emissiveMap = t;
+    }
     if (recipe.tile) {
       const t = chineseTextures();
       if (!materials.tile.map) {
@@ -157,6 +182,8 @@ export const FileShape = memo(function FileShape({ file, layout, mode, color, me
       materials.roof.dispose();
       materials.tile.dispose();
       materials.stone.dispose();
+      materials.planet.dispose();
+      materials.ring.dispose();
     };
   }, [materials]);
 
@@ -216,7 +243,7 @@ export const FileShape = memo(function FileShape({ file, layout, mode, color, me
     const baseGlow = (0.12 + metric * 0.55) * softness * (file.analyzed ? 1 : 0.35);
     const extra = (emphasis === 'selected' ? 0.9 : emphasis === 'related' ? 0.4 : 0) + (hovered ? 0.3 : 0);
     const glow = (dim ? baseGlow * 0.15 : baseGlow) + pulse * 1.6 + extra;
-    const { body, accent, glow: halo, facade, real } = matRef.current;
+    const { body, accent, glow: halo, facade, real, planet, ring } = matRef.current;
 
     // City façades: dark walls, windows lit in the metric colour (they flash when the note plays).
     // Elsewhere: a darker body with an emissive glow.
@@ -242,6 +269,10 @@ export const FileShape = memo(function FileShape({ file, layout, mode, color, me
     if (dim) real.color.multiplyScalar(0.35);
     real.emissive.copy(WARM).lerp(color, 0.55);
     real.emissiveIntensity = dim ? 0.15 : (0.55 + glow * 0.9) * skin.glow;
+    // Planets: their real colours, lit by a glow tinted with the overlay colour (brighter on notes).
+    planet.emissive.copy(WHITE).lerp(color, 0.55);
+    planet.emissiveIntensity = dim ? 0.12 : 0.35 + glow * 0.6;
+    ring.color.copy(WHITE).lerp(color, 0.35).multiplyScalar(dim ? 0.3 : 0.9 + pulse * 0.4);
     const ru = real.userData.uniforms;
     ru.uLit.value = dim ? 0.15 : 0.2 + metric * 0.45 + extra * 0.2;
     ru.uFlash.value = fu.uFlash.value;

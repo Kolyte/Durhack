@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { audioEngine, engineStore } from '../audio/AudioEngine';
 import { defaultEnergy } from '../audio/composer';
-import type { ComposeEvent, DependencyEdge, FileNode, RepoMeta } from '../types';
+import type { ComposeEvent, DependencyEdge, FileNode, Manifest, RepoMeta } from '../types';
 
 // Same-origin by default: works behind Caddy (wss://) in production and via the Vite proxy in dev.
 const WS_URL =
@@ -14,6 +14,7 @@ export type Phase = 'idle' | 'connecting' | 'analysing' | 'ready' | 'error';
 export function useComposeStream() {
   const [nodes, setNodes] = useState<FileNode[]>([]);
   const [edges, setEdges] = useState<DependencyEdge[]>([]);
+  const [libraries, setLibraries] = useState<Manifest[]>([]);
   const [meta, setMeta] = useState<RepoMeta | null>(null);
   const [phase, setPhase] = useState<Phase>('idle');
   const [status, setStatus] = useState('Paste a public GitHub repo and press Compose');
@@ -30,6 +31,7 @@ export function useComposeStream() {
     wsRef.current?.close();
     setNodes([]);
     setEdges([]);
+    setLibraries([]);
     setMeta(null);
     setPhase('connecting');
     setStatus('Connecting to the Sonyx engine…');
@@ -72,6 +74,12 @@ export function useComposeStream() {
         case 'EDGE_FOUND':
           setEdges((prev) => [...prev, { sourceId: msg.sourceId, targetId: msg.targetId }]);
           break;
+        case 'DEPENDENCIES': {
+          const { type: _t, ...manifest } = msg;
+          void _t;
+          setLibraries((prev) => [...prev.filter((m) => m.fileId !== manifest.fileId), manifest]);
+          break;
+        }
         case 'COMPOSITION_READY':
           setPhase('ready');
           setStatus(`${msg.totalAnalyzed} files composed · click any shape to inspect it`);
@@ -86,5 +94,5 @@ export function useComposeStream() {
     };
   }, []);
 
-  return { nodes, edges, meta, phase, status, compose };
+  return { nodes, edges, libraries, meta, phase, status, compose };
 }
