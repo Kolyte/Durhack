@@ -23,6 +23,7 @@ import { ShootingStars } from './ShootingStars';
 import { LabelProjector } from './HubLabels';
 import { NowPlayingProjector } from '../components/NowPlaying';
 import { LibraryMoons } from './shapes/LibraryMoons';
+import { TreeFoliage } from './shapes/TreeFoliage';
 import type { Manifest } from '../types';
 import type { CityPlan, Layout } from './layouts';
 import { metricValue, PALETTE, rampColor, ROLE_TINT } from './palette';
@@ -229,6 +230,7 @@ export function CodeSculpture({ model, layout, mode, overlay, selectedId, active
       <TreeWorld visible={mode === 'tree'} radius={settle(layout.mode === 'tree' ? layout.radius : 10)} height={settle(layout.mode === 'tree' ? layout.center[1] * 2 : 8)} lowPower={LOW_POWER} />
       {/* Always mounted (one hidden twig outside the tree view) so the bark shader stays compiled. */}
       <TreeBranches key={mode === 'tree' ? layout.branches.length : 0} branches={mode === 'tree' ? layout.branches : WARM_BRANCH} visible={mode === 'tree'} />
+      <TreeFoliage branches={mode === 'tree' ? layout.branches : WARM_BRANCH} visible={mode === 'tree'} />
       <ShaderWarmup token={`${model.files.size}-${model.groups.length}`} />
 
       {model.groups.map((g) => {
