@@ -74,7 +74,7 @@ export const FileShape = memo(function FileShape({ file, layout, mode, color, me
   // Building style follows complexity (bucketed so it doesn't rebuild on tiny changes) and concurrency.
   const cxBucket = Math.round(complexityLevel(file.complexity) * 8) / 8;
   const concurrent = file.concurrency > 0;
-  const kit = useCityKit();
+  const kit = useCityKit(mode === 'city' && (style === 'style.future' || style === 'style.kingdom'));
   const recipe = useMemo(
     () => mergeStatic(shapeFor(file.kind, mode, h, s, footprint, { complexity: cxBucket, concurrent }, style, kit)),
     [file.kind, mode, h, s, footprint, cxBucket, concurrent, style, kit],
@@ -101,11 +101,10 @@ export const FileShape = memo(function FileShape({ file, layout, mode, color, me
       real: createRealMaterial(seedOf(file.id), clip),
       roof: new THREE.MeshStandardMaterial({ color: ROOF_GREY, roughness: 0.9, metalness: 0.05, clippingPlanes: [clip] }),
       // Chinese buildings: glazed roof tiles (tinted per building) and white stone terraces.
+      // Their textures are attached when a Chinese building first appears (see below), so the free
+      // city never downloads them.
       tile: new THREE.MeshStandardMaterial({
-        map: chineseTextures().tiles.map,
-        normalMap: chineseTextures().tiles.normal,
         // Glazed tiles catch a little light at night, so the roofs read against the sky.
-        emissiveMap: chineseTextures().tiles.map,
         emissiveIntensity: 0.22,
         roughness: 0.45,
         metalness: 0.1,
@@ -113,8 +112,6 @@ export const FileShape = memo(function FileShape({ file, layout, mode, color, me
         clippingPlanes: [clip],
       }),
       stone: new THREE.MeshStandardMaterial({
-        map: chineseTextures().stone.map,
-        normalMap: chineseTextures().stone.normal,
         roughness: 0.85,
         clippingPlanes: [clip],
       }),
@@ -126,6 +123,11 @@ export const FileShape = memo(function FileShape({ file, layout, mode, color, me
     if (recipe.facade) applyFacade(materials.real, recipe.facade);
     materials.roof.color.set(recipe.trim ?? ROOF_GREY);
     if (recipe.tile) {
+      const t = chineseTextures();
+      if (!materials.tile.map) {
+        Object.assign(materials.tile, { map: t.tiles.map, normalMap: t.tiles.normal, emissiveMap: t.tiles.map, needsUpdate: true });
+        Object.assign(materials.stone, { map: t.stone.map, normalMap: t.stone.normal, needsUpdate: true });
+      }
       materials.tile.color.set(recipe.tile);
       materials.tile.emissive.set(recipe.tile);
     }

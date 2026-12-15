@@ -63,6 +63,10 @@ export function facadeTextures(id: FacadeId): FacadeTextures {
   return t;
 }
 
+// Start downloading the classic skyline's facades as soon as the 3D view loads (about 450 KB), so the
+// buildings don't appear blank while their textures arrive.
+for (const id of ['brick', 'office', 'stone', 'glass'] as const) facadeTextures(id);
+
 export interface RealUniforms {
   uLit: { value: number };
   uSeed: { value: number };

@@ -152,9 +152,14 @@ function subscribe(cb: () => void) {
   return () => void listeners.delete(cb);
 }
 
-/** The loaded kit, or null while it is loading (components re-render when it arrives). */
-export function useCityKit(): CityKit | null {
-  return useSyncExternalStore(subscribe, () => kit, () => null);
+const noSubscribe = () => () => undefined;
+
+/**
+ * The loaded kit, or null while it is loading (components re-render when it arrives). Only the shop
+ * styles that use it (Future City, Kingdom) load it, so the free city doesn't download it.
+ */
+export function useCityKit(enabled: boolean): CityKit | null {
+  return useSyncExternalStore(enabled ? subscribe : noSubscribe, () => (enabled ? kit : null), () => null);
 }
 
 // Four cells per floor, each turned so its window face looks outwards: +z, +x, −z, −x.

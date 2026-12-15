@@ -51,37 +51,56 @@ export function chineseTextures(): Tex {
 const TILE_UV = 0.55;
 const STONE_UV = 0.5;
 
+/** Height of a hipped roof at `t` (0 at the eave, 1 at the ridge); `edge` is 1 at a hip, 0 mid-slope. */
+const roofHeight = (rise: number, lift: number, t: number, edge: number) =>
+  rise * Math.pow(t, 1.7) + rise * lift * Math.pow(edge, 8) * Math.pow(1 - t, 2);
+
 /**
  * A hipped roof with a concave (sagging) profile and corners that sweep up, over a w × d building,
- * with eaves overhanging by `over`. The roof's base sits at y = 0. Two-sided, textured with rows of
- * barrel tiles running down each slope.
+ * with eaves overhanging by `over`. The roof's base sits at y = 0.
+ *
+ * Each of the four slopes is its own surface, parameterised from its eave (t = 0) to the ridge or hip
+ * (t = 1), so the hips are crisp edges and the tile rows run straight down every slope: the UVs go
+ * along the eave (u) and up the slope (v). Neighbouring slopes meet exactly along the hip lines.
  */
-function curvedRoof(w: number, d: number, rise: number, over: number, lift = 0.45, n = 12): THREE.BufferGeometry {
+function curvedRoof(w: number, d: number, rise: number, over: number, lift = 0.45, n = 8): THREE.BufferGeometry {
   const W = w / 2 + over;
   const D = d / 2 + over;
   const short = Math.min(W, D);
+  const ex = W - short; // half-length of the ridge along x (0 for a square roof)
+  const ez = D - short; // or along z
+  const slope = Math.hypot(short, rise) / short; // horizontal → along-the-slope distance
   const pos: number[] = [];
   const uv: number[] = [];
-  const height = (x: number, z: number) => {
-    const s = Math.min(Math.max(0, Math.min(W - Math.abs(x), D - Math.abs(z)) / short), 1);
-    const corner = Math.pow(Math.abs(x) / W, 5) * Math.pow(Math.abs(z) / D, 5);
-    return rise * Math.pow(s, 1.7) + rise * lift * corner * Math.pow(1 - s, 2);
-  };
-  for (let j = 0; j <= n; j++) {
-    for (let i = 0; i <= n; i++) {
-      const x = -W + (2 * W * i) / n;
-      const z = -D + (2 * D * j) / n;
-      pos.push(x, height(x, z), z);
-      // Tile rows run down the slope: along x on the long sides, along z on the ends.
-      const sides = D - Math.abs(z) <= W - Math.abs(x);
-      uv.push(sides ? x / TILE_UV : z / TILE_UV, sides ? Math.abs(z) / TILE_UV : Math.abs(x) / TILE_UV);
-    }
-  }
   const idx: number[] = [];
-  for (let j = 0; j < n; j++) {
-    for (let i = 0; i < n; i++) {
-      const a = j * (n + 1) + i, b = a + 1, c = a + n + 1, e = c + 1;
-      idx.push(a, c, b, b, c, e);
+  // Four slopes: [eave start, eave end, ridge start, ridge end] in x/z, and which way "inwards" is.
+  const faces: [Pt, Pt, Pt, Pt][] = [
+    [[-W, D], [W, D], [-ex, ez], [ex, ez]], // front (+z)
+    [[W, -D], [-W, -D], [ex, -ez], [-ex, -ez]], // back (−z)
+    [[W, D], [W, -D], [ex, ez], [ex, -ez]], // right (+x)
+    [[-W, -D], [-W, D], [-ex, -ez], [-ex, ez]], // left (−x)
+  ];
+  for (const [e0, e1, r0, r1] of faces) {
+    const base = pos.length / 3;
+    const eaveLen = Math.hypot(e1[0] - e0[0], e1[1] - e0[1]);
+    for (let j = 0; j <= n; j++) {
+      const t = j / n;
+      for (let i = 0; i <= n; i++) {
+        const a = i / n;
+        const ex0 = e0[0] + (e1[0] - e0[0]) * a, ez0 = e0[1] + (e1[1] - e0[1]) * a;
+        const rx = r0[0] + (r1[0] - r0[0]) * a, rz = r0[1] + (r1[1] - r0[1]) * a;
+        const x = ex0 + (rx - ex0) * t;
+        const z = ez0 + (rz - ez0) * t;
+        pos.push(x, roofHeight(rise, lift, t, Math.abs(2 * a - 1)), z);
+        // Tiles: u along the eave (centred), v up the slope.
+        uv.push(((a - 0.5) * eaveLen) / TILE_UV, (t * short * slope) / TILE_UV);
+      }
+    }
+    for (let j = 0; j < n; j++) {
+      for (let i = 0; i < n; i++) {
+        const a0 = base + j * (n + 1) + i, b0 = a0 + 1, c0 = a0 + n + 1, d0 = c0 + 1;
+        idx.push(a0, b0, c0, b0, d0, c0);
+      }
     }
   }
   const g = new THREE.BufferGeometry();
@@ -95,23 +114,17 @@ function curvedRoof(w: number, d: number, rise: number, over: number, lift = 0.4
 /** Ridges along the top and down the four hips, following the roof's curve. */
 function ridges(w: number, d: number, rise: number, over: number, lift = 0.45): THREE.BufferGeometry[] {
   const W = w / 2 + over, D = d / 2 + over, short = Math.min(W, D);
-  const height = (x: number, z: number) => {
-    const s = Math.min(Math.max(0, Math.min(W - Math.abs(x), D - Math.abs(z)) / short), 1);
-    const corner = Math.pow(Math.abs(x) / W, 5) * Math.pow(Math.abs(z) / D, 5);
-    return rise * Math.pow(s, 1.7) + rise * lift * corner * Math.pow(1 - s, 2);
-  };
   const r = Math.max(0.008, short * 0.03);
   const out: THREE.BufferGeometry[] = [];
-  const ex = Math.max(0, W - short), ez = Math.max(0, D - short);
+  const ex = W - short, ez = D - short;
   if (ex > 0.001 || ez > 0.001) {
     out.push(new THREE.BoxGeometry(ex * 2 + r * 2, r * 2.4, ez * 2 + r * 2).translate(0, rise + r, 0));
   }
   for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
     const pts: THREE.Vector3[] = [];
-    for (let k = 0; k <= 10; k++) {
-      const t = k / 10;
-      const x = sx * (ex + (W - ex) * t), z = sz * (ez + (D - ez) * t);
-      pts.push(new THREE.Vector3(x, height(x * 0.999, z * 0.999) + r * 0.8, z));
+    for (let k = 0; k <= 8; k++) {
+      const t = k / 8;
+      pts.push(new THREE.Vector3(sx * (W - t * short), roofHeight(rise, lift, t, 1) + r * 0.8, sz * (D - t * short)));
     }
     out.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 6, r, 4, false));
   }
@@ -120,7 +133,7 @@ function ridges(w: number, d: number, rise: number, over: number, lift = 0.45): 
 
 /** A roof part (tiles) plus its ridges and a glowing line along the eaves. */
 function roof(parts: Part[], w: number, d: number, y: number, rise: number, over: number, detail = 12): void {
-  parts.push({ geometry: curvedRoof(w, d, rise, over, 0.45, detail), mat: 'tile', position: [0, y, 0] });
+  parts.push({ geometry: curvedRoof(w, d, rise, over, 0.45, detail >= 12 ? 8 : 5), mat: 'tile', position: [0, y, 0] });
   // Small pagoda eaves skip the hip ridges (too small to see, and they add up over many tiers).
   if (detail >= 12) for (const g of ridges(w, d, rise, over)) parts.push({ geometry: g, mat: 'tile', position: [0, y, 0] });
 }
