@@ -110,9 +110,10 @@ const ROWS: Record<ViewMode, Row[]> = {
     ['color', 'Colour', 'Planet glow is the overlay you pick under "Colour by".'],
   ],
   tree: [
-    ['branch', 'Branches', 'Each folder is a branch; files are its blossoms. Bigger blossoms are bigger files.'],
+    ['branch', 'Branches', 'Each folder is a branch, thicker for more code.'],
+    ['planet', 'Fruits', 'Each file is a fruit hanging from its folder: bigger fruit, more code. Plums are simple code, apples moderate, pears complex, pomegranates very complex; modules are big oranges, tests lemons, docs figs, config acorns.'],
     ['cable', 'Threads', 'A thread joins two files when one uses the other. The moving light follows the melody.'],
-    ['color', 'Colour', 'Blossom colour is the overlay you pick under "Colour by".'],
+    ['color', 'Colour', 'Fruit colour is the overlay you pick under "Colour by".'],
   ],
 };
 

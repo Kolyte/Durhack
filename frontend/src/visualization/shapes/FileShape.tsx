@@ -7,7 +7,7 @@ import type { FileLayout } from '../layouts';
 import { livePositions, pulses, readDecay } from '../pulseBus';
 import { historyGrowth, historyState } from '../../state/history';
 import { complexityLevel } from '../../audio/composer';
-import { bodyMapFor, getWhiteTexture, mergeStatic, shapeFor } from './geometry';
+import { bodyMapFor, getFruitTexture, getWhiteTexture, mergeStatic, shapeFor } from './geometry';
 import { createGlowMaterial } from './glow';
 import { noRaycast } from '../worlds/random';
 import type { SkinDef, StyleId } from '../../cosmetics/catalog';
@@ -131,6 +131,8 @@ export const FileShape = memo(function FileShape({ file, layout, mode, color, me
         toneMapped: false,
         clippingPlanes: [clip],
       }),
+      // Code Tree: a glossy fruit skin in the overlay colour.
+      fruit: new THREE.MeshStandardMaterial({ map: getFruitTexture(), roughness: 0.32, metalness: 0, toneMapped: false, clippingPlanes: [clip] }),
       stone: new THREE.MeshStandardMaterial({
         roughness: 0.85,
         clippingPlanes: [clip],
@@ -183,6 +185,7 @@ export const FileShape = memo(function FileShape({ file, layout, mode, color, me
       materials.tile.dispose();
       materials.stone.dispose();
       materials.planet.dispose();
+      materials.fruit.dispose();
       materials.ring.dispose();
     };
   }, [materials]);
@@ -243,7 +246,7 @@ export const FileShape = memo(function FileShape({ file, layout, mode, color, me
     const baseGlow = (0.12 + metric * 0.55) * softness * (file.analyzed ? 1 : 0.35);
     const extra = (emphasis === 'selected' ? 0.9 : emphasis === 'related' ? 0.4 : 0) + (hovered ? 0.3 : 0);
     const glow = (dim ? baseGlow * 0.15 : baseGlow) + pulse * 1.6 + extra;
-    const { body, accent, glow: halo, facade, real, planet, ring } = matRef.current;
+    const { body, accent, glow: halo, facade, real, planet, ring, fruit } = matRef.current;
 
     // City façades: dark walls, windows lit in the metric colour (they flash when the note plays).
     // Elsewhere: a darker body with an emissive glow.
@@ -269,6 +272,10 @@ export const FileShape = memo(function FileShape({ file, layout, mode, color, me
     if (dim) real.color.multiplyScalar(0.35);
     real.emissive.copy(WARM).lerp(color, 0.55);
     real.emissiveIntensity = dim ? 0.15 : (0.55 + glow * 0.9) * skin.glow;
+    // Fruits: skin in the overlay colour, glowing from within when the file's note plays.
+    fruit.color.copy(color).lerp(WHITE, 0.12).multiplyScalar(dim ? 0.3 : 1);
+    fruit.emissive.copy(color);
+    fruit.emissiveIntensity = dim ? 0.04 : 0.1 + glow * 0.7;
     // Planets: their real colours, lit by a glow tinted with the overlay colour (brighter on notes).
     planet.emissive.copy(WHITE).lerp(color, 0.55);
     planet.emissiveIntensity = dim ? 0.12 : 0.35 + glow * 0.6;

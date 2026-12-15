@@ -13,7 +13,7 @@ export type ViewMode = 'city' | 'galaxy' | 'tree';
 const NOUNS: Record<ViewMode, { file: string; files: string; folder: string; big: string; link: string }> = {
   city: { file: 'building', files: 'buildings', folder: 'district', big: 'taller', link: 'glowing cables' },
   galaxy: { file: 'planet', files: 'planets', folder: 'solar system', big: 'bigger', link: 'light trails' },
-  tree: { file: 'blossom', files: 'blossoms', folder: 'branch', big: 'bigger', link: 'glowing threads' },
+  tree: { file: 'fruit', files: 'fruits', folder: 'branch', big: 'bigger', link: 'glowing threads' },
 };
 
 const name = (f: FileInfo) => f.path.split('/').pop() ?? f.path;

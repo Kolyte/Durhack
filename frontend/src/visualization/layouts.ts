@@ -354,13 +354,14 @@ function treeLayout(model: RepoModel): Layout {
   const placeLeaves = (ids: string[], tip: Vec3, upward: boolean) => {
     const sorted = [...ids].sort((a, b) => model.files.get(b)!.degree - model.files.get(a)!.degree);
     const n = sorted.length;
-    const r = 0.5 + 0.17 * Math.sqrt(n);
+    // Fruits hang around and below the branch tip, spaced so each one can be seen and clicked.
+    const r = 0.6 + 0.3 * Math.sqrt(n);
     sorted.forEach((id, j) => {
       const f = model.files.get(id)!;
       const theta = j * GOLDEN;
-      // Spread over the upper ~2/3 of a sphere for a canopy, or a flat ring for roots.
-      const phi = upward ? Math.acos(1 - ((j + 0.5) / n) * 1.5) : Math.PI / 2;
-      const rr = upward ? r : 1.2 + 0.45 * Math.sqrt(j);
+      // Spread over a band from just above the tip to below it for a canopy, or a flat ring for roots.
+      const phi = upward ? 0.55 + ((j + 0.5) / n) * 1.6 : Math.PI / 2;
+      const rr = upward ? r * (0.75 + 0.25 * ((j * 0.618) % 1)) : 1.2 + 0.45 * Math.sqrt(j);
       const pos: Vec3 = [
         tip[0] + Math.sin(phi) * Math.cos(theta) * rr,
         tip[1] + (upward ? Math.cos(phi) * rr * 0.8 + 0.15 : 0),
@@ -371,7 +372,8 @@ function treeLayout(model: RepoModel): Layout {
         height: 1,
         footprint: 1,
         size: planetSize(f.loc, f.degree) * 0.85,
-        rot: [0, -theta, (Math.PI / 2 - phi) * 0.7],
+        // Fruits hang straight down; only turn them about the vertical.
+        rot: [0, -theta, 0],
       });
       extent = Math.max(extent, Math.hypot(pos[0], pos[2]));
       topY = Math.max(topY, pos[1]);

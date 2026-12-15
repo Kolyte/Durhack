@@ -81,6 +81,34 @@ export function paintedTexture(key: string, size: number, paint: CanvasPaint, re
   return t;
 }
 
+/** Fruit skin: a soft blush towards the top and fine pale speckles, multiplied by the overlay colour. */
+export function getFruitTexture(): THREE.CanvasTexture {
+  return paintedTexture('fruit-skin', 256, (ctx, size, rnd) => {
+    const grad = ctx.createLinearGradient(0, 0, 0, size);
+    grad.addColorStop(0, '#cfcfcf');
+    grad.addColorStop(0.45, '#ffffff');
+    grad.addColorStop(0.85, '#e6e6e6');
+    grad.addColorStop(1, '#9a9a9a');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, size, size);
+    // Streaks running from top to bottom, like an apple's skin.
+    for (let i = 0; i < 120; i++) {
+      ctx.globalAlpha = 0.06;
+      ctx.fillStyle = rnd() > 0.5 ? '#ffffff' : '#8a8a8a';
+      ctx.fillRect(rnd() * size, 0, 1 + rnd() * 3, size);
+    }
+    // Lenticels: tiny pale dots.
+    ctx.globalAlpha = 0.5;
+    ctx.fillStyle = '#ffffff';
+    for (let i = 0; i < 260; i++) {
+      ctx.beginPath();
+      ctx.arc(rnd() * size, rnd() * size, 0.6 + rnd() * 1.1, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }, true);
+}
+
 export type PlanetSurface = 'gas' | 'rock' | 'ocean' | 'ice';
 
 /** Planet surfaces, all procedural: gas-giant bands, cratered rock, oceans with continents, icy swirls. */
@@ -161,23 +189,6 @@ export function getPlanetTexture(surface: PlanetSurface): THREE.CanvasTexture {
   });
 }
 
-/** Leaf surface: bright midrib and veins on a softer blade (tree view). */
-export function getLeafTexture(): THREE.CanvasTexture {
-  return paintedTexture('leaf', 128, (ctx, size) => {
-    ctx.fillStyle = 'rgb(120,120,120)';
-    ctx.fillRect(0, 0, size, size);
-    ctx.strokeStyle = 'rgb(255,255,255)';
-    ctx.lineWidth = 3;
-    // Sphere UVs: u goes around (x), v from pole to pole (y). The midrib runs around the long axis.
-    ctx.beginPath(); ctx.moveTo(0, size / 2); ctx.lineTo(size, size / 2); ctx.stroke();
-    ctx.lineWidth = 1.2;
-    for (let i = 1; i < 10; i++) {
-      const x = (i / 10) * size;
-      ctx.beginPath(); ctx.moveTo(x, size / 2); ctx.lineTo(x + 10, size * 0.15); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(x, size / 2); ctx.lineTo(x + 10, size * 0.85); ctx.stroke();
-    }
-  });
-}
 
 /** Which texture each file's body uses as its glow map in the galaxy/tree views. */
 export function bodyMapFor(kind: FileInfo['kind'], mode: ViewMode, complexity: number): THREE.Texture | null {
@@ -187,7 +198,6 @@ export function bodyMapFor(kind: FileInfo['kind'], mode: ViewMode, complexity: n
     if (kind === 'config') return getPlanetTexture('ice');
     return getPlanetTexture(complexity > 0.6 ? 'gas' : complexity > 0.3 ? 'ocean' : 'rock');
   }
-  if (mode === 'tree' && kind === 'source') return getLeafTexture();
   return null;
 }
 
@@ -231,9 +241,10 @@ export interface Part {
    * "facade" a textured piece of the Code City model kit (see kenney.ts),
    * "real" a photographed facade and "roof" plain concrete or lacquer (realistic buildings, see
    * realistic.ts), "tile" tinted roof tiles and "stone" paving (Chinese buildings, see chinese.ts),
-   * "planet" a real planet surface and "ring" Saturn-style ring bands (galaxy).
+   * "planet" a real planet surface and "ring" Saturn-style ring bands (galaxy), "fruit" a glossy
+   * fruit skin in the overlay colour (Code Tree).
    */
-  mat: 'body' | 'accent' | 'glow' | 'facade' | 'real' | 'roof' | 'tile' | 'stone' | 'planet' | 'ring';
+  mat: 'body' | 'accent' | 'glow' | 'facade' | 'real' | 'roof' | 'tile' | 'stone' | 'planet' | 'ring' | 'fruit';
   /** The geometry is shared (a model-kit piece): it is copied when merged, never disposed. */
   shared?: boolean;
   position?: [number, number, number];
@@ -296,7 +307,7 @@ export function shapeFor(
       cityShape(kind, h, footprint, traits)
     );
   }
-  if (mode === 'tree') return treeShape(kind, s);
+  if (mode === 'tree') return treeShape(kind, s, traits.complexity);
   return galaxyShape(kind, s, traits.complexity, traits.concurrent);
 }
 
@@ -513,69 +524,88 @@ function galaxyShape(kind: FileInfo['kind'], s: number, cx: number, concurrent: 
   }
 }
 
-/** Five petals around a centre, merged into one mesh. */
-function petals(s: number, count = 5): THREE.BufferGeometry {
-  const geos = Array.from({ length: count }, (_, i) =>
-    new THREE.SphereGeometry(1, 10, 6)
-      .scale(s * 0.62, s * 0.16, s * 0.3)
-      .translate(s * 0.55, 0, 0)
-      .rotateY((i / count) * Math.PI * 2),
-  );
-  const merged = mergeGeometries(geos);
-  geos.forEach((g) => g.dispose());
-  return merged;
+// ---------- Code Tree: every file is a fruit ----------
+
+/** A smooth fruit body turned on a lathe from a profile of (radius, height) points, scaled by r. */
+function fruitBody(profile: [number, number][], r: number): THREE.BufferGeometry {
+  const curve = new THREE.SplineCurve(profile.map(([x, y]) => new THREE.Vector2(x * r, y * r)));
+  const pts = curve.getPoints(22).map((p) => new THREE.Vector2(Math.max(0.0001, p.x), p.y));
+  return new THREE.LatheGeometry(pts, 24);
 }
 
-/** A small fan of leaves, merged: reads as foliage instead of a single blob. */
-function leafCluster(s: number): THREE.BufferGeometry {
-  const geos = [-0.7, 0, 0.7].map((a, i) =>
-    new THREE.SphereGeometry(1, 14, 8)
-      .scale(s * (i === 1 ? 1.5 : 1.15), s * 0.22, s * (i === 1 ? 0.8 : 0.62))
-      .translate(s * (i === 1 ? 0.55 : 0.4), 0, 0)
-      .rotateZ(i === 1 ? 0.25 : 0.05)
-      .rotateY(a),
-  );
-  const merged = mergeGeometries(geos);
-  geos.forEach((g) => g.dispose());
-  return merged;
+// Profiles from the bottom (y < 0) to the top, where the stem joins.
+const APPLE: [number, number][] = [[0, -0.74], [0.3, -0.86], [0.72, -0.68], [0.98, -0.18], [0.95, 0.35], [0.74, 0.76], [0.34, 0.86], [0.12, 0.7], [0, 0.62]];
+const PEAR: [number, number][] = [[0, -1], [0.46, -0.95], [0.78, -0.66], [0.82, -0.3], [0.62, 0.08], [0.43, 0.42], [0.34, 0.72], [0.16, 0.95], [0, 0.98]];
+const PLUM: [number, number][] = [[0, -1.02], [0.45, -0.92], [0.8, -0.55], [0.9, 0], [0.8, 0.55], [0.45, 0.9], [0.12, 0.98], [0, 0.94]];
+const LEMON: [number, number][] = [[0, -1.18], [0.14, -1.06], [0.52, -0.78], [0.72, -0.22], [0.72, 0.22], [0.52, 0.78], [0.14, 1.06], [0, 1.18]];
+const FIG: [number, number][] = [[0, -0.86], [0.5, -0.8], [0.78, -0.4], [0.72, 0.1], [0.46, 0.5], [0.18, 0.82], [0.07, 1.0], [0, 1.02]];
+const ORANGE: [number, number][] = [[0, -0.9], [0.45, -0.82], [0.86, -0.45], [0.98, 0], [0.86, 0.45], [0.45, 0.82], [0.1, 0.9], [0, 0.88]];
+
+/** Olive-green stems and leaves (the recipe's trim colour). */
+const STEM_GREEN = '#55703a';
+
+/**
+ * A fruit hanging from its anchor (the branch): a stem, a leaf and the body below them. The body is
+ * the "fruit" material, coloured by the overlay; the anchor stays where cables attach.
+ */
+function hanging(body: THREE.BufferGeometry, r: number, top: number, extra: Part[] = [], leaf = true): ShapeRecipe {
+  const stem = r * 0.55;
+  const drop = stem + top * r; // from the anchor down to the fruit's centre
+  const parts: Part[] = [
+    { geometry: body, mat: 'fruit', position: [0, -drop, 0] },
+    { geometry: new THREE.CylinderGeometry(r * 0.04, r * 0.06, stem + r * 0.15, 6).deleteAttribute('uv'), mat: 'roof', position: [0, -stem / 2 + r * 0.05, 0], rotation: [0, 0, 0.12] },
+    ...extra.map((p) => ({ ...p, position: [p.position?.[0] ?? 0, (p.position?.[1] ?? 0) - drop, p.position?.[2] ?? 0] as [number, number, number] })),
+  ];
+  if (leaf) {
+    parts.push({
+      geometry: new THREE.SphereGeometry(1, 10, 6).scale(r * 0.62, r * 0.08, r * 0.26).translate(r * 0.55, 0, 0).deleteAttribute('uv'),
+      mat: 'roof',
+      position: [0, -stem * 0.35, 0],
+      rotation: [0.3, 0.6, -0.45],
+    });
+  }
+  return { anchorY: 0, parts, trim: STEM_GREEN };
 }
 
-function treeShape(kind: FileInfo['kind'], s: number): ShapeRecipe {
+/**
+ * Code Tree: every file is a fruit hanging from its folder's branch. Size = lines of code, the kind of
+ * fruit = what the file is and how complex: plums (simple code), apples (moderate), pears (complex),
+ * pomegranates (very complex), a big glowing orange for each module, lemons for tests, figs for docs
+ * and acorns for config. Its colour is the overlay colour.
+ */
+function treeShape(kind: FileInfo['kind'], s: number, cx = 0): ShapeRecipe {
+  const r = s * 0.85;
   switch (kind) {
-    case 'module':
-      // Glowing fruit with a soft aura and a leaf on top.
-      return {
-        anchorY: 0,
-        parts: [
-          { geometry: new THREE.SphereGeometry(s * 0.95, 24, 16), mat: 'accent' },
-          atmosphere(s * 1.6),
-          { geometry: new THREE.SphereGeometry(1, 10, 6).scale(s * 0.6, s * 0.12, s * 0.3), mat: 'body', position: [s * 0.35, s * 0.95, 0], rotation: [0, 0, 0.5] },
-          { geometry: new THREE.TorusGeometry(s * 1.5, s * 0.05, 8, 36), mat: 'accent', rotation: [Math.PI / 2.2, 0, 0], spin: true },
-        ],
-      };
-    case 'config':
-      // Crystal growing on the branch.
-      return {
-        anchorY: 0,
-        parts: [
-          { geometry: new THREE.OctahedronGeometry(s * 0.8, 0), mat: 'accent', scale: [0.7, 1.4, 0.7] },
-          { geometry: new THREE.OctahedronGeometry(s * 0.45, 0), mat: 'accent', position: [s * 0.45, -s * 0.2, 0], scale: [0.7, 1.4, 0.7], rotation: [0, 0, -0.6] },
-        ],
-      };
+    case 'module': {
+      const big = r * 1.25;
+      const recipe = hanging(fruitBody(ORANGE, big), big, 0.9);
+      recipe.parts.push({ ...atmosphere(big * 1.55), position: [0, -(big * 0.55 + big * 0.9), 0] });
+      return recipe;
+    }
     case 'test':
-      // Flower: petals around a bright centre.
-      return {
-        anchorY: 0,
-        parts: [
-          { geometry: petals(s), mat: 'body', rotation: [0.3, 0, 0] },
-          { geometry: new THREE.SphereGeometry(s * 0.28, 12, 8), mat: 'accent' },
-        ],
-      };
+      return hanging(fruitBody(LEMON, r * 0.8), r * 0.8, 1.15);
     case 'docs':
-      // Bud.
-      return { anchorY: 0, parts: [{ geometry: new THREE.SphereGeometry(1, 12, 8).scale(s * 0.45, s * 0.65, s * 0.45), mat: 'body' }] };
-    default:
-      return { anchorY: 0, parts: [{ geometry: leafCluster(s), mat: 'body' }] };
+      return hanging(fruitBody(FIG, r * 0.8), r * 0.8, 1.0);
+    case 'config': {
+      // Acorn: a glossy nut under a rough cap (cap in the stem colour, a darker olive).
+      const a = r * 0.75;
+      const cap = new THREE.SphereGeometry(a * 0.78, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.75, 1).deleteAttribute('uv');
+      const recipe = hanging(fruitBody(PLUM, a * 0.72).scale(1, 1.15, 1), a, 0.55, [{ geometry: cap, mat: 'roof', position: [0, a * 0.42, 0] }], false);
+      recipe.trim = '#5b4a2e';
+      return recipe;
+    }
+    default: {
+      if (cx > 0.75) {
+        // Pomegranate: round, with a little crown of sepals on top.
+        const crown = mergeGeometries(
+          Array.from({ length: 6 }, (_, i) => new THREE.ConeGeometry(r * 0.1, r * 0.3, 4).translate(r * 0.14, r * 0.15, 0).rotateY((i / 6) * Math.PI * 2).deleteAttribute('uv')),
+        );
+        return hanging(fruitBody(ORANGE, r), r, 0.88, [{ geometry: crown, mat: 'fruit', position: [0, r * 0.82, 0] }], false);
+      }
+      if (cx > 0.5) return hanging(fruitBody(PEAR, r), r, 0.98);
+      if (cx > 0.25) return hanging(fruitBody(APPLE, r), r, 0.7);
+      return hanging(fruitBody(PLUM, r * 0.85), r * 0.85, 0.94);
+    }
   }
 }
 
