@@ -23,7 +23,7 @@ export interface SkinDef {
   /** Windows scroll downwards (Matrix code rain), in texture repeats per second. */
   scroll: number;
   /**
-   * A whole map, not just colours: Volcanic turns every file into a volcano with lava flowing down it,
+   * A whole map, not just colours: Volcanic brings volcanoes with lava flows and basalt towers,
    * Cyberpunk neon megatowers with signs and flying traffic. Its own sky and weather replace the world's.
    */
   theme?: ThemeId;

@@ -14,7 +14,7 @@ import { withBeacon, type BuildingTraits, type Part, type ShapeRecipe } from './
  * the overlay colour, and they all light up when the file's note plays.
  */
 
-export type FacadeId = 'brick' | 'office' | 'stone' | 'glass' | 'hall' | 'cyber';
+export type FacadeId = 'brick' | 'office' | 'stone' | 'glass' | 'hall' | 'basalt' | 'cyber';
 
 /** Height of one floor in world units. */
 export const FLOOR_H = 0.11;
@@ -30,7 +30,8 @@ const FACADES: Record<FacadeId, { cols: number; rows: number; tileW: number; til
   stone: { cols: 6, rows: 6, tileW: FLOOR_H * 6, tileH: FLOOR_H * 6, file: 'png' },
   glass: { cols: 8, rows: 12, tileW: FLOOR_H * 12, tileH: FLOOR_H * 12, file: 'png' },
   hall: { cols: 8, rows: 1, tileW: 0.32, tileH: 0.16, file: 'png' },
-  // Themed map: Cyberpunk (dark glass, neon strips).
+  // Themed maps: Volcanic (charcoal basalt, lava-lit windows) and Cyberpunk (dark glass, neon strips).
+  basalt: { cols: 6, rows: 6, tileW: FLOOR_H * 6, tileH: FLOOR_H * 6, file: 'png' },
   cyber: { cols: 8, rows: 8, tileW: FLOOR_H * 8, tileH: FLOOR_H * 8, file: 'png' },
 };
 
@@ -264,7 +265,7 @@ const seedOf = (h: number, w: number) => Math.floor((h * 977 + w * 613) * 1000) 
 
 /** Realistic classic-skyline buildings. Modules keep their landmark tower (null). */
 export function realisticCity(kind: FileInfo['kind'], h: number, w: number, traits: BuildingTraits, theme?: ThemeId): ShapeRecipe | null {
-  themed = theme === 'cyberpunk' ? () => 'cyber' : (f) => f;
+  themed = theme === 'volcanic' ? () => 'basalt' : theme === 'cyberpunk' ? () => 'cyber' : (f) => f;
   const r = realisticInner(kind, h, w, traits, theme);
   themed = (f) => f;
   return r;
@@ -274,7 +275,8 @@ function realisticInner(kind: FileInfo['kind'], h: number, w: number, traits: Bu
   const seed = seedOf(h, w);
   const parts: Part[] = [];
   const recipe = (facade: FacadeId, anchorY: number): ShapeRecipe => {
-    return { anchorY, parts, facade: themed(facade), floorH: FLOOR_H };
+    if (theme === 'volcanic') volcanicExtras(parts, w, seed);
+    return { anchorY, parts, facade: themed(facade), floorH: FLOOR_H, trim: theme === 'volcanic' ? '#2a211d' : undefined };
   };
   if (theme === 'cyberpunk' && (kind === 'source' || kind === 'module')) return withBeacon(cyberTower(h, w, traits.complexity, seed, kind === 'module'), traits);
   switch (kind) {
@@ -415,6 +417,15 @@ function source(
 }
 
 // ---------- Themed maps ----------
+
+/** Volcanic: a glowing magma seam round the foot of every building and two smoking vents on the roof line. */
+function volcanicExtras(parts: Part[], w: number, seed: number) {
+  parts.push(band(w * 1.02, w * 0.92, 0.015));
+  for (let i = 0; i < 2; i++) {
+    const a = seed * 0.7 + i * 2.6;
+    parts.push({ geometry: new THREE.CylinderGeometry(w * 0.05, w * 0.07, 0.12, 8).deleteAttribute('uv'), mat: 'roof', position: [Math.cos(a) * w * 0.3, 0.06, Math.sin(a) * w * 0.3] });
+  }
+}
 
 /**
  * Cyberpunk megatower: stacked blocks that jut out over each other, neon bands at every step,
