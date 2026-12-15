@@ -5,6 +5,7 @@ import { styledCity } from './styles';
 import type { ThemeId } from '../../cosmetics/catalog';
 import { kenneyCity, type CityKit } from './kenney';
 import { realisticCity, type FacadeId } from './realistic';
+import { volcanoShape } from './volcano';
 import type { FileInfo } from '../../model/repoModel';
 import type { ViewMode } from '../../types';
 
@@ -293,9 +294,10 @@ export interface Part {
    * "real" a photographed facade and "roof" plain concrete or lacquer (realistic buildings, see
    * realistic.ts), "tile" tinted roof tiles and "stone" paving (Chinese buildings, see chinese.ts),
    * "planet" a real planet surface and "ring" Saturn-style ring bands (galaxy), "fruit" a glossy
-   * fruit skin in the overlay colour (Code Tree), "sign" a neon sign from the sign atlas (Cyberpunk).
+   * fruit skin in the overlay colour (Code Tree), "sign" a neon sign from the sign atlas (Cyberpunk),
+   * "crust" cracked volcanic rock and "lava" flowing lava (Volcanic, see volcano.ts).
    */
-  mat: 'body' | 'accent' | 'glow' | 'facade' | 'real' | 'roof' | 'tile' | 'stone' | 'planet' | 'ring' | 'fruit' | 'sign';
+  mat: 'body' | 'accent' | 'glow' | 'facade' | 'real' | 'roof' | 'tile' | 'stone' | 'planet' | 'ring' | 'fruit' | 'sign' | 'crust' | 'lava';
   /** The geometry is shared (a model-kit piece): it is copied when merged, never disposed. */
   shared?: boolean;
   position?: [number, number, number];
@@ -353,6 +355,7 @@ export function shapeFor(
 ): ShapeRecipe {
   if (mode === 'city') {
     // A themed map (Volcanic, Cyberpunk) has its own buildings, whatever the architecture style.
+    if (theme === 'volcanic') return volcanoShape(kind, h, footprint, traits);
     if (theme) return realisticCity(kind, h, footprint, traits, theme) ?? cityShape(kind, h, footprint, traits);
     return (
       styledCity(style, kind, h, footprint, traits, kit) ??

@@ -16,6 +16,7 @@ import { createFacadeMaterial, useCityKit } from './kenney';
 import { applyFacade, createRealMaterial } from './realistic';
 import { chineseTextures } from './chinese';
 import { planetTexture, ringTexture } from './planets';
+import { flowLava, LAVA, volcanoTextures } from './volcano';
 
 interface Props {
   file: FileInfo;
@@ -139,6 +140,10 @@ export const FileShape = memo(function FileShape({ file, layout, mode, color, me
         roughness: 0.85,
         clippingPlanes: [clip],
       }),
+      // Volcanic: cracked crust whose cracks glow in the overlay colour, and flowing lava (shared
+      // textures, loaded the first time a volcano appears).
+      crust: new THREE.MeshStandardMaterial({ roughness: 0.95, toneMapped: false, clippingPlanes: [clip] }),
+      lava: new THREE.MeshBasicMaterial({ toneMapped: false, side: THREE.DoubleSide, clippingPlanes: [clip] }),
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- created once per file (the seed only picks lit windows)
     [],
@@ -146,6 +151,11 @@ export const FileShape = memo(function FileShape({ file, layout, mode, color, me
   useEffect(() => {
     if (recipe.facade) applyFacade(materials.real, recipe.facade);
     materials.roof.color.set(recipe.trim ?? ROOF_GREY);
+    if (!materials.crust.map && recipe.parts.some((p) => p.mat === 'crust')) {
+      const v = volcanoTextures();
+      Object.assign(materials.crust, { map: v.crust, normalMap: v.normal, emissiveMap: v.cracks, needsUpdate: true });
+      Object.assign(materials.lava, { map: v.lava, needsUpdate: true });
+    }
     if (recipe.planet) {
       const t = planetTexture(recipe.planet);
       materials.planet.map = t;
@@ -189,6 +199,8 @@ export const FileShape = memo(function FileShape({ file, layout, mode, color, me
       materials.planet.dispose();
       materials.fruit.dispose();
       materials.sign.dispose();
+      materials.crust.dispose();
+      materials.lava.dispose();
       materials.ring.dispose();
     };
   }, [materials]);
@@ -249,7 +261,7 @@ export const FileShape = memo(function FileShape({ file, layout, mode, color, me
     const baseGlow = (0.12 + metric * 0.55) * softness * (file.analyzed ? 1 : 0.35);
     const extra = (emphasis === 'selected' ? 0.9 : emphasis === 'related' ? 0.4 : 0) + (hovered ? 0.3 : 0);
     const glow = (dim ? baseGlow * 0.15 : baseGlow) + pulse * 1.6 + extra;
-    const { body, accent, glow: halo, facade, real, planet, ring, fruit, sign } = matRef.current;
+    const { body, accent, glow: halo, facade, real, planet, ring, fruit, sign, crust, lava } = matRef.current;
 
     // City façades: dark walls, windows lit in the metric colour (they flash when the note plays).
     // Elsewhere: a darker body with an emissive glow.
@@ -278,6 +290,12 @@ export const FileShape = memo(function FileShape({ file, layout, mode, color, me
     // Neon signs: bright, with the odd flicker.
     const flicker = Math.sin(t * 23 + phase * 7) > 0.985 ? 0.35 : 1;
     sign.color.copy(color).multiplyScalar((dim ? 0.3 : 1.6 + pulse * 1.5) * flicker);
+    // Volcanoes: dark crust with cracks glowing in the overlay colour; lava flares when the note plays.
+    crust.color.setRGB(1, 1, 1).multiplyScalar(dim ? 0.35 : 0.9);
+    crust.emissive.copy(LAVA).lerp(color, 0.6);
+    crust.emissiveIntensity = dim ? 0.1 : 0.5 + glow * 1.2;
+    lava.color.setRGB(1.7, 1.15, 0.75).multiplyScalar(dim ? 0.3 : 1.25 + pulse * 1.5);
+    flowLava(t);
     // Fruits: skin in the overlay colour, glowing from within when the file's note plays.
     fruit.color.copy(color).lerp(WHITE, 0.12).multiplyScalar(dim ? 0.3 : 1);
     fruit.emissive.copy(color);
