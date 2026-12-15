@@ -21,6 +21,7 @@ import { historyStore } from '../state/history';
 import { useStoreSelector } from '../state/store';
 import { ShootingStars } from './ShootingStars';
 import { LabelProjector } from './HubLabels';
+import { NowPlayingProjector } from '../components/NowPlaying';
 import type { CityPlan, Layout } from './layouts';
 import { metricValue, PALETTE, rampColor, ROLE_TINT } from './palette';
 import { DependencyCable } from './shapes/DependencyCable';
@@ -243,8 +244,12 @@ export function CodeSculpture({ model, layout, mode, overlay, selectedId, active
         const l = layout.files.get(f.id);
         const c = colors.get(f.id);
         if (!l || !c) return null;
+        // During the tour, everything outside the folder being visited steps back, so the eye goes
+        // to the stop the caption is talking about.
         const emphasis = !selected
-          ? 'normal'
+          ? tour === 'running' && activeGroup && f.group !== activeGroup
+            ? 'dim'
+            : 'normal'
           : f.id === selected.id
             ? 'selected'
             : related.has(f.id)
@@ -282,6 +287,7 @@ export function CodeSculpture({ model, layout, mode, overlay, selectedId, active
       })}
 
       <LabelProjector layout={layout} mode={mode} />
+      <NowPlayingProjector />
       <CameraRig layout={layout} tour={tour} selectedId={selectedId} onInterrupt={onTourInterrupt} />
       <EffectComposer multisampling={MSAA}>
         {/* Ambient occlusion: soft contact shadows where buildings meet the ground and under ledges.
