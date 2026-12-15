@@ -14,6 +14,7 @@ import type { SkinDef, StyleId } from '../../cosmetics/catalog';
 import { windowTexture } from '../../cosmetics/windows';
 import { createFacadeMaterial, useCityKit } from './kenney';
 import { applyFacade, createRealMaterial } from './realistic';
+import { chineseTextures } from './chinese';
 
 interface Props {
   file: FileInfo;
@@ -36,6 +37,8 @@ const DARK = new THREE.Color('#0b1226');
 const NO_CLIP = 1e6;
 /** Warm interior light of realistic windows (mixed with the overlay colour). */
 const WARM = new THREE.Color('#ffd08a');
+/** Default colour of plain roof/trim parts (concrete). */
+const ROOF_GREY = '#59606e';
 /** Height of one floor of a kit building, per unit of footprint (kit floors are 0.63 × half the width). */
 const BUILD_FLOOR = 0.315;
 /** At most how much brighter than the plain walls the kit's palette is shown, so its detail reads at night. */
@@ -96,13 +99,36 @@ export const FileShape = memo(function FileShape({ file, layout, mode, color, me
       facade: createFacadeMaterial(seedOf(file.id), clip),
       // Realistic buildings: photographed facade (its textures follow the recipe) and concrete roofs.
       real: createRealMaterial(seedOf(file.id), clip),
-      roof: new THREE.MeshStandardMaterial({ color: '#59606e', roughness: 0.9, metalness: 0.05, clippingPlanes: [clip] }),
+      roof: new THREE.MeshStandardMaterial({ color: ROOF_GREY, roughness: 0.9, metalness: 0.05, clippingPlanes: [clip] }),
+      // Chinese buildings: glazed roof tiles (tinted per building) and white stone terraces.
+      tile: new THREE.MeshStandardMaterial({
+        map: chineseTextures().tiles.map,
+        normalMap: chineseTextures().tiles.normal,
+        // Glazed tiles catch a little light at night, so the roofs read against the sky.
+        emissiveMap: chineseTextures().tiles.map,
+        emissiveIntensity: 0.22,
+        roughness: 0.45,
+        metalness: 0.1,
+        side: THREE.DoubleSide,
+        clippingPlanes: [clip],
+      }),
+      stone: new THREE.MeshStandardMaterial({
+        map: chineseTextures().stone.map,
+        normalMap: chineseTextures().stone.normal,
+        roughness: 0.85,
+        clippingPlanes: [clip],
+      }),
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- created once per file (the seed only picks lit windows)
     [],
   );
   useEffect(() => {
     if (recipe.facade) applyFacade(materials.real, recipe.facade);
+    materials.roof.color.set(recipe.trim ?? ROOF_GREY);
+    if (recipe.tile) {
+      materials.tile.color.set(recipe.tile);
+      materials.tile.emissive.set(recipe.tile);
+    }
   }, [recipe, materials]);
   useEffect(() => {
     if (!kit) return;
@@ -127,6 +153,8 @@ export const FileShape = memo(function FileShape({ file, layout, mode, color, me
       materials.facade.dispose();
       materials.real.dispose();
       materials.roof.dispose();
+      materials.tile.dispose();
+      materials.stone.dispose();
     };
   }, [materials]);
 

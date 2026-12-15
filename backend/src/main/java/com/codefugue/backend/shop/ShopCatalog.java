@@ -28,7 +28,7 @@ public final class ShopCatalog {
         add("style.classic", "style", "Classic Skyline", "Offices, spires and landmarks.", 0);
         add("style.future", "style", "Future City", "Twisted towers, domes and floating rings.", 299);
         add("style.kingdom", "style", "Kingdom", "Castle keeps, turrets and battlements.", 299);
-        add("style.pagoda", "style", "Pagoda", "Tiered towers with sweeping roofs.", 299);
+        add("style.pagoda", "style", "Pagoda", "A Chinese city: pagodas, imperial halls and temples under curved tiled roofs.", 299);
         // Worlds: the city's sky, ground, water and weather.
         add("world.night", "world", "Night City", "Deep space over a quiet city.", 0);
         add("world.synthwave", "world", "Synthwave Sunset", "A striped retro sun over a neon grid.", 249);

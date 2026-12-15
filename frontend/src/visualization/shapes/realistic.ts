@@ -13,21 +13,23 @@ import { withBeacon, type BuildingTraits, type Part, type ShapeRecipe } from './
  * the overlay colour, and they all light up when the file's note plays.
  */
 
-export type FacadeId = 'brick' | 'office' | 'stone' | 'glass';
+export type FacadeId = 'brick' | 'office' | 'stone' | 'glass' | 'hall';
 
 /** Height of one floor in world units. */
 export const FLOOR_H = 0.11;
 
-/** Window grid of each texture (columns × rows per tile); one row is one floor. */
-const FACADES: Record<FacadeId, { cols: number; rows: number }> = {
-  brick: { cols: 6, rows: 6 },
-  office: { cols: 6, rows: 6 },
-  stone: { cols: 6, rows: 6 },
-  glass: { cols: 8, rows: 12 },
+/**
+ * Window grid of each texture (columns × rows per tile) and the tile's world size. For the city
+ * facades one window row is one floor; "hall" is a Chinese hall storey (two bays, eight lattice
+ * leaves), used by the Pagoda style.
+ */
+const FACADES: Record<FacadeId, { cols: number; rows: number; tileW: number; tileH: number; file: string }> = {
+  brick: { cols: 6, rows: 6, tileW: FLOOR_H * 6, tileH: FLOOR_H * 6, file: 'png' },
+  office: { cols: 6, rows: 6, tileW: FLOOR_H * 6, tileH: FLOOR_H * 6, file: 'png' },
+  stone: { cols: 6, rows: 6, tileW: FLOOR_H * 6, tileH: FLOOR_H * 6, file: 'png' },
+  glass: { cols: 8, rows: 12, tileW: FLOOR_H * 12, tileH: FLOOR_H * 12, file: 'png' },
+  hall: { cols: 8, rows: 1, tileW: 0.32, tileH: 0.16, file: 'png' },
 };
-
-/** World size of one texture tile (square), so one window row is one floor. */
-const tileOf = (f: FacadeId) => FLOOR_H * FACADES[f].rows;
 
 interface FacadeTextures {
   map: THREE.Texture;
@@ -118,10 +120,10 @@ export function applyFacade(m: THREE.MeshStandardMaterial & { userData: { unifor
 }
 
 // ---------- Footprints (points in x/z, counter-clockwise seen from above) ----------
-type Pt = [number, number];
-const rect = (w: number, d: number): Pt[] => [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]];
+export type Pt = [number, number];
+export const rect = (w: number, d: number): Pt[] => [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]];
 /** Rectangle with cut corners (glass towers, Art Deco crowns). */
-const chamfer = (w: number, d: number, c: number): Pt[] => [
+export const chamfer = (w: number, d: number, c: number): Pt[] => [
   [-w / 2 + c, -d / 2], [w / 2 - c, -d / 2], [w / 2, -d / 2 + c], [w / 2, d / 2 - c],
   [w / 2 - c, d / 2], [-w / 2 + c, d / 2], [-w / 2, d / 2 - c], [-w / 2, -d / 2 + c],
 ];
@@ -138,8 +140,8 @@ const grow = (pts: Pt[], by: number): Pt[] => {
  * Walls of a prism over a footprint, from y0 up h, textured so windows line up across corners and
  * between stacked sections (UVs are in world units / tile).
  */
-function walls(pts: Pt[], y0: number, h: number, facade: FacadeId): THREE.BufferGeometry {
-  const tile = tileOf(facade);
+export function walls(pts: Pt[], y0: number, h: number, facade: FacadeId): THREE.BufferGeometry {
+  const { tileW, tileH } = FACADES[facade];
   let area = 0;
   for (let i = 0; i < pts.length; i++) {
     const [x0, z0] = pts[i], [x1, z1] = pts[(i + 1) % pts.length];
@@ -154,9 +156,9 @@ function walls(pts: Pt[], y0: number, h: number, facade: FacadeId): THREE.Buffer
     let nx = dz / len, nz = -dx / len;
     if (!ccw) { nx = -nx; nz = -nz; }
     // Each wall starts on a whole window so corners look built, not cut.
-    const u0 = Math.round(run / tile * FACADES[facade].cols) / FACADES[facade].cols;
-    const u1 = u0 + len / tile;
-    const v0 = y0 / tile, v1 = (y0 + h) / tile;
+    const u0 = Math.round((run / tileW) * FACADES[facade].cols) / FACADES[facade].cols;
+    const u1 = u0 + len / tileW;
+    const v0 = y0 / tileH, v1 = (y0 + h) / tileH;
     const b = pos.length / 3;
     pos.push(x0, y0, z0, x1, y0, z1, x1, y0 + h, z1, x0, y0 + h, z0);
     for (let k = 0; k < 4; k++) nor.push(nx, 0, nz);
@@ -174,7 +176,7 @@ function walls(pts: Pt[], y0: number, h: number, facade: FacadeId): THREE.Buffer
 }
 
 /** A flat slab over a footprint (roofs, ledges, cornices): untextured "roof" material. */
-function slab(pts: Pt[], y: number, thickness: number): Part {
+export function slab(pts: Pt[], y: number, thickness: number): Part {
   const shape = new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x, -z)));
   const g = new THREE.ExtrudeGeometry(shape, { depth: thickness, bevelEnabled: false });
   g.rotateX(-Math.PI / 2);

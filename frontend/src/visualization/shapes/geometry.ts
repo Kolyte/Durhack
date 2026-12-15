@@ -229,9 +229,10 @@ export interface Part {
    * "body" is the main (windowed in City) material, "accent" a solid glow for crowns, rings, roofs,
    * "glow" a soft additive halo (planet atmospheres, fireflies of light around blossoms),
    * "facade" a textured piece of the Code City model kit (see kenney.ts),
-   * "real" a photographed facade and "roof" plain concrete (realistic buildings, see realistic.ts).
+   * "real" a photographed facade and "roof" plain concrete or lacquer (realistic buildings, see
+   * realistic.ts), "tile" tinted roof tiles and "stone" paving (Chinese buildings, see chinese.ts).
    */
-  mat: 'body' | 'accent' | 'glow' | 'facade' | 'real' | 'roof';
+  mat: 'body' | 'accent' | 'glow' | 'facade' | 'real' | 'roof' | 'tile' | 'stone';
   /** The geometry is shared (a model-kit piece): it is copied when merged, never disposed. */
   shared?: boolean;
   position?: [number, number, number];
@@ -249,6 +250,10 @@ export interface ShapeRecipe {
   facade?: FacadeId;
   /** Height of one floor, for the construction animation (default: kit floors). */
   floorH?: number;
+  /** Roof tile colour ("tile" parts). */
+  tile?: string;
+  /** Colour of "roof" parts (default concrete grey; red lacquer for Chinese columns). */
+  trim?: string;
 }
 
 /** Optional per-file traits that pick the City building style. */
@@ -606,5 +611,7 @@ export function mergeStatic(recipe: ShapeRecipe): ShapeRecipe {
   recipe.parts.forEach((p) => {
     if (!p.spin && p.mat !== 'glow' && !p.shared) p.geometry.dispose();
   });
-  return { anchorY: recipe.anchorY, facade: recipe.facade, floorH: recipe.floorH, parts: [...merged, ...kept] };
+  const { parts: _parts, ...rest } = recipe;
+  void _parts;
+  return { ...rest, parts: [...merged, ...kept] };
 }

@@ -1,0 +1,2 @@
+Roof tiles: ambientCG RoofingTiles010 (greyscaled, tinted in Sonyx). Stone: ambientCG PavingStones128.
+Both CC0 1.0 (https://ambientcg.com). Resized to 512 px.

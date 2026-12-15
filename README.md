@@ -385,7 +385,9 @@ Tests: `cd backend && ./mvnw test` · `cd frontend && npm test` (composer/model)
 
 Code City's classic skyline is built from real architecture: brick walk-ups with water tanks, office blocks on podiums with setbacks, chamfered glass towers with fins and helipads, Art Deco skyscrapers with stepped crowns and spires, a round glass landmark for each module, a colonnaded library for docs. The walls use photographed facades from [ambientCG](https://ambientcg.com) (CC0), in `frontend/public/textures/facades` (about 450 KB). Height is still lines of code (one floor is 0.11 units), the architecture is still complexity, and lit windows are tinted by the overlay colour and flash with the music.
 
-The shop's other styles (Future City, Kingdom, Pagoda) use [Kenney's Modular Buildings](https://kenney.nl/assets/modular-buildings) kit (CC0) for their square buildings, packed into `frontend/public/models/city-kit.glb` (about 75 KB) with its licence next to it.
+The **Pagoda** style is a Chinese city: tiered pagodas (octagonal and gold-glazed for the most complex files), drum towers, courtyard halls, a green-roofed library for docs, a gatehouse for config, a round Temple of Heaven with blue roofs for tests and an imperial gate hall with a golden double roof for each module. Roofs are curved, with corners that sweep up. The lattice windows glow like lanterns, tinted by the overlay colour. The hall facade is drawn for Sonyx; the roof tiles and stone are CC0 textures from ambientCG (`frontend/public/textures/chinese`).
+
+Future City and Kingdom use [Kenney's Modular Buildings](https://kenney.nl/assets/modular-buildings) kit (CC0) for their square buildings, packed into `frontend/public/models/city-kit.glb` (about 75 KB) with its licence next to it.
 
 ## Ideas / next steps
 - Record/export the performance (Tone.Recorder → WAV)

@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { FileInfo } from '../../model/repoModel';
 import type { StyleId } from '../../cosmetics/catalog';
 import { box, windowedBox, windowedCylinder, withBeacon, type BuildingTraits, type Part, type ShapeRecipe } from './geometry';
+import { chineseCity } from './chinese';
 import { FLOOR, kitFloors, piece, type CityKit, type KitPiece } from './kenney';
 
 /**
@@ -24,7 +25,9 @@ export function styledCity(
   kitNow = kit;
   // Tests, docs and config keep their classic shapes in every style (they read as "civic" buildings),
   // except where a style redraws them below.
-  const make = style === 'style.future' ? future : style === 'style.kingdom' ? kingdom : pagoda;
+  // Pagoda: a whole Chinese city (every kind of file), see chinese.ts.
+  if (style === 'style.pagoda') return chineseCity(kind, h, w, traits);
+  const make = style === 'style.future' ? future : kingdom;
   return make(kind, h, w, traits);
 }
 
@@ -203,34 +206,4 @@ function kingdom(kind: FileInfo['kind'], h: number, w: number, traits: BuildingT
     return withBeacon({ anchorY: top + 0.2, parts }, traits);
   }
   return withBeacon({ anchorY: h + 0.2, parts: [box(w * 0.85, h, w * 0.85, 0), merlons(w * 0.85, h)] }, traits);
-}
-
-// ---------- Pagoda ----------
-function pagoda(kind: FileInfo['kind'], h: number, w: number, traits: BuildingTraits): ShapeRecipe | null {
-  if (kind !== 'source' && kind !== 'module') return null;
-  const tiers = kind === 'module' ? 5 : Math.max(1, Math.min(5, Math.round(1 + traits.complexity * 2 + h * 0.6)));
-  const parts: Part[] = [];
-  const total = Math.max(0.7, kind === 'module' ? h * 1.05 : h);
-  const th = total / tiers;
-  let y = 0;
-  let tw = w * 0.78;
-  for (let i = 0; i < tiers; i++) {
-    const bodyH = th * 0.7;
-    if (kitNow) {
-      const wall: KitPiece = i % 2 ? 'building-windows-round' : 'building-window';
-      y = kitFloors(kitNow, parts, tw, bodyH, y, i === 0 ? door(wall) : () => wall);
-    } else {
-      parts.push(box(tw, bodyH, tw, y));
-      y += bodyH;
-    }
-    // Wide, shallow roof with upturned eaves (a flattened 4-sided cone, slightly wider at the corners).
-    parts.push({ geometry: new THREE.ConeGeometry(tw * 0.95, th * 0.32, 4, 1, true), mat: 'accent', position: [0, y + th * 0.15, 0], rotation: [0, Math.PI / 4, 0] });
-    parts.push({ geometry: new THREE.ConeGeometry(tw * 0.78, th * 0.3, 4), mat: 'accent', position: [0, y + th * 0.16, 0], rotation: [0, Math.PI / 4, 0] });
-    y += th * 0.3;
-    tw *= 0.8;
-  }
-  // Finial: a slim spire with rings.
-  parts.push({ geometry: new THREE.CylinderGeometry(0.02, 0.03, 0.6, 6), mat: 'accent', position: [0, y + 0.3, 0] });
-  for (let i = 0; i < 3; i++) parts.push({ geometry: new THREE.TorusGeometry(0.06 - i * 0.012, 0.012, 6, 16), mat: 'accent', position: [0, y + 0.15 + i * 0.12, 0], rotation: [Math.PI / 2, 0, 0] });
-  return withBeacon({ anchorY: y + 0.6, parts }, traits);
 }
