@@ -25,10 +25,17 @@ public class BillingController {
         this.accounts = accounts;
     }
 
-    /** POST /api/billing/checkout → { url } of a Stripe Checkout page for Pro. */
+    /** Optional checkout body: {"plan":"team","seats":5} for Sonyx Team; empty for Pro. */
+    public record CheckoutRequest(String plan, Integer seats) {
+    }
+
+    /** POST /api/billing/checkout → { url } of a Stripe Checkout page for Pro (or Team, with seats). */
     @PostMapping("/api/billing/checkout")
-    public ResponseEntity<?> checkout(Principal principal) {
-        return withUser(principal, u -> Map.of("url", billing.checkoutUrl(u, baseUrl())));
+    public ResponseEntity<?> checkout(Principal principal, @RequestBody(required = false) CheckoutRequest body) {
+        boolean team = body != null && "team".equals(body.plan());
+        int seats = body == null || body.seats() == null ? 3 : body.seats();
+        return withUser(principal, u -> Map.of("url", team
+                ? billing.teamCheckoutUrl(u, baseUrl(), seats) : billing.checkoutUrl(u, baseUrl())));
     }
 
     /** POST /api/billing/portal → { url } of the Stripe Customer Portal (change card, cancel, invoices). */

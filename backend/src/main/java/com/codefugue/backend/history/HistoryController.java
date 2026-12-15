@@ -18,7 +18,7 @@ import java.util.Map;
 public class HistoryController {
 
     /** What the browser asks for: the repo, the files currently drawn, and how many points in time. */
-    public record HistoryRequest(String repo, List<String> paths, Integer points, Boolean privateRepo) {
+    public record HistoryRequest(String repo, List<String> paths, Integer points, Boolean privateRepo, Integer sinceDays) {
     }
 
     private final HistoryService history;
@@ -41,10 +41,15 @@ public class HistoryController {
             return ResponseEntity.badRequest().body(Map.of("error", "bad_request", "message", "Need a repo and the files to track"));
         }
         int points = Math.clamp(body.points() == null ? 12 : body.points(), 2, 24);
+        // The weekly clip ("what changed in the last 7 days") is a Pro feature.
+        Integer sinceDays = body.sinceDays() == null ? null : Math.clamp(body.sinceDays(), 1, 90);
+        if (sinceDays != null && !accounts.canUsePro(principal)) {
+            return ResponseEntity.status(402).body(Map.of("error", "pro", "message", "The weekly clip is part of Sonyx Pro"));
+        }
         String token = Boolean.TRUE.equals(body.privateRepo()) && accounts.canUsePro(principal)
                 ? tokens.privateToken(principal, http).orElse(null) : null;
         try {
-            return ResponseEntity.ok(history.timeline(ref.owner(), ref.name(), paths, points, token));
+            return ResponseEntity.ok(history.timeline(ref.owner(), ref.name(), paths, points, token, sinceDays));
         } catch (GitHubApi.GitHubException e) {
             return ResponseEntity.status(e.status() == 404 ? 404 : 503).body(Map.of("error", "github",
                     "message", e.status() == 404 ? "Repository not found" : "GitHub is busy right now. Try again in a few minutes."));

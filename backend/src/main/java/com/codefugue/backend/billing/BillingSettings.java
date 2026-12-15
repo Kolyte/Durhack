@@ -12,6 +12,7 @@ public class BillingSettings {
 
     private final String secretKey;
     private final String priceId;
+    private final String teamPriceId;
     private final String webhookSecret;
     private final String priceLabel;
     private final String appBaseUrl;
@@ -20,12 +21,14 @@ public class BillingSettings {
     public BillingSettings(
             @Value("${STRIPE_SECRET_KEY:}") String secretKey,
             @Value("${STRIPE_PRICE_ID:}") String priceId,
+            @Value("${STRIPE_TEAM_PRICE_ID:}") String teamPriceId,
             @Value("${STRIPE_WEBHOOK_SECRET:}") String webhookSecret,
             @Value("${STRIPE_PRICE_LABEL:}") String priceLabel,
             @Value("${APP_BASE_URL:}") String appBaseUrl,
             @Value("${SHOP_CURRENCY:gbp}") String currency) {
         this.secretKey = secretKey.trim();
         this.priceId = priceId.trim();
+        this.teamPriceId = teamPriceId.trim();
         this.webhookSecret = webhookSecret.trim();
         this.priceLabel = priceLabel.trim();
         this.appBaseUrl = appBaseUrl.trim().replaceAll("/+$", "");
@@ -52,6 +55,15 @@ public class BillingSettings {
 
     public String priceId() {
         return priceId;
+    }
+
+    /** The per-seat Team price (STRIPE_TEAM_PRICE_ID); empty when Team isn't sold. */
+    public String teamPriceId() {
+        return teamPriceId;
+    }
+
+    public boolean teamEnabled() {
+        return enabled() && !teamPriceId.isEmpty();
     }
 
     public String webhookSecret() {

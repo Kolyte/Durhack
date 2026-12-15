@@ -1,5 +1,6 @@
 import { apiFetch } from '../api/http';
 import { createStore } from './store';
+import { track } from './track';
 
 /** What GET /api/me returns. */
 export interface Me {
@@ -24,6 +25,15 @@ export interface Me {
   privateConnectUrl?: string;
   /** Where to change which repos Sonyx may read, or remove its access, on GitHub. */
   privateManageUrl?: string;
+  /** Sonyx Team is on sale (a per-seat Stripe price is set up). */
+  teamEnabled?: boolean;
+  teamPriceLabel?: string;
+  /** Pro through a seat on someone's team. */
+  teamSeat?: boolean;
+  /** Pays for a team (can add teammates). */
+  teamOwner?: boolean;
+  /** May see the usage numbers (ADMIN_LOGINS). */
+  admin?: boolean;
 }
 
 const SIGNED_OUT: Me = { signInAvailable: false, billingEnabled: false, priceLabel: '', canUsePro: true, signedIn: false };
@@ -90,6 +100,7 @@ export async function signOut() {
 }
 
 export function openPricing() {
+  track('pricing_view', 'modal');
   accountStore.set({ pricingOpen: true });
 }
 
@@ -104,12 +115,17 @@ export function toast(message: string) {
   }, 4500);
 }
 
-/** Starts Stripe Checkout (Stripe hosts the payment page). */
-export async function upgrade() {
+/** Starts Stripe Checkout (Stripe hosts the payment page): Pro, or Team with a number of seats. */
+export async function upgrade(plan: 'pro' | 'team' = 'pro', seats = 3) {
   if (!accountStore.get().me.signedIn) return signIn('upgrade');
   accountStore.set({ busy: true });
+  track('checkout_start', plan);
   try {
-    const res = await apiFetch('/api/billing/checkout', { method: 'POST' });
+    const res = await apiFetch('/api/billing/checkout', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(plan === 'team' ? { plan, seats } : {}),
+    });
     const data = (await res.json().catch(() => ({}))) as { url?: string; message?: string; error?: string };
     if (res.status === 401) return signIn('upgrade');
     if (!res.ok || !data.url) throw new Error(data.message ?? 'Could not start checkout');
@@ -143,7 +159,9 @@ export async function initAccount(): Promise<string | null> {
   const params = new URLSearchParams(window.location.search);
   const checkout = params.get('checkout');
   if (checkout) {
+    const teamPlan = params.get('plan') === 'team';
     params.delete('checkout');
+    params.delete('plan');
     const qs = params.toString();
     window.history.replaceState(null, '', `${window.location.pathname}${qs ? `?${qs}` : ''}`);
     if (checkout === 'cancelled') toast('Checkout cancelled: you have not been charged.');
@@ -153,7 +171,14 @@ export async function initAccount(): Promise<string | null> {
         await new Promise((r) => setTimeout(r, 1500));
         await loadMe();
       }
-      toast(accountStore.get().me.pro ? 'Welcome to Sonyx Pro' : 'Payment received. Pro will appear in a moment; refresh if not.');
+      const team = teamPlan;
+      toast(
+        accountStore.get().me.pro
+          ? team
+            ? 'Welcome to Sonyx Team. Add your teammates on the pricing page.'
+            : 'Welcome to Sonyx Pro'
+          : 'Payment received. Pro will appear in a moment; refresh if not.',
+      );
     }
   }
   let next: string | null = null;

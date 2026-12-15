@@ -19,7 +19,9 @@ export const historyStore = createStore<{
   /** Position in the timeline, 0 … snapshots-1 (fractional while playing, for smooth growth). */
   position: number;
   playing: boolean;
-}>({ open: false, loading: false, error: null, data: null, position: 0, playing: false });
+  /** The weekly clip's window (days), or null for the whole history. */
+  sinceDays?: number | null;
+}>({ open: false, loading: false, error: null, data: null, position: 0, playing: false, sinceDays: null });
 
 /**
  * File id → growth (0 = not created yet, 1 = today's size). Read by the 3D scene every frame, so scrubbing
@@ -31,24 +33,30 @@ export const historyState = { active: false };
 const SECONDS_PER_SNAPSHOT = 1.4;
 let raf = 0;
 
-export async function openHistory(meta: RepoMeta, paths: string[]) {
-  historyStore.set({ open: true, loading: true, error: null, data: null, position: 0, playing: false });
+/**
+ * @param sinceDays only the last this many days (the weekly clip, Pro), or the whole history.
+ * @returns the time-lapse's length in seconds once it plays (0 if it couldn't load).
+ */
+export async function openHistory(meta: RepoMeta, paths: string[], sinceDays?: number): Promise<number> {
+  historyStore.set({ open: true, loading: true, error: null, data: null, position: 0, playing: false, sinceDays: sinceDays ?? null });
   try {
     const res = await apiFetch('/api/history', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ repo: meta.repoName, paths, points: 12, privateRepo: !!meta.privateRepo }),
+      body: JSON.stringify({ repo: meta.repoName, paths, points: sinceDays ? 8 : 12, privateRepo: !!meta.privateRepo, sinceDays }),
     });
     const body = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error((body as { message?: string }).message ?? 'Could not load the history');
     const data = body as HistoryData;
-    if (!data.snapshots.length) throw new Error('No history found');
+    if (!data.snapshots.length) throw new Error(sinceDays ? 'Nothing changed in the last week.' : 'No history found');
     historyStore.set({ loading: false, data });
     historyState.active = true;
     applyPosition(0);
     play();
+    return (data.snapshots.length - 1) * SECONDS_PER_SNAPSHOT;
   } catch (e) {
     historyStore.set({ loading: false, error: e instanceof Error ? e.message : 'Could not load the history' });
+    return 0;
   }
 }
 

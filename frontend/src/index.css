@@ -3,19 +3,19 @@
    and charts, so the interface stays calm and the code itself is what stands out. */
 :root {
   --bg: #0b0d12;
-  --surface: rgba(17, 19, 26, 0.9);
-  --surface-solid: #11131a;
-  --surface-2: #181b23;
-  --surface-3: #20242e;
+  --surface: #141418;
+  --surface-solid: #141418;
+  --surface-2: #1c1c22;
+  --surface-3: #26262d;
   --border: rgba(255, 255, 255, 0.08);
   --border-strong: rgba(255, 255, 255, 0.16);
   --text: #e8eaef;
   --muted: #9ba2ae;
   --faint: #6b7280;
-  --accent: #3ccfbf;
-  --accent-hover: #5ddccd;
-  --accent-ink: #04211e;
-  --accent-soft: rgba(60, 207, 191, 0.12);
+  --accent: #f5c518;
+  --accent-hover: #ffd84a;
+  --accent-ink: #2b2a28;
+  --accent-soft: rgba(245, 197, 24, 0.14);
   --danger: #f87171;
   --pro: #c4b5fd;
   /* Data colours (scene, charts, legends). */
@@ -26,17 +26,16 @@
   /* Kept for older rules: they now resolve to neutral surfaces. */
   --panel: var(--surface);
   --panel-solid: var(--surface-solid);
-  --radius: 10px;
-  --radius-sm: 7px;
+  --radius: 6px;
+  --radius-sm: 4px;
   --gap: 12px;
-  --sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --sans: 'Archivo Variable', 'Archivo', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-  --shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+  --shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
   --header-h: 52px;
   --below-header: 76px;
   color-scheme: dark;
   font: 14px/1.5 var(--sans);
-  font-feature-settings: 'cv11', 'ss01';
   color: var(--text);
   -webkit-font-smoothing: antialiased;
 }
@@ -84,8 +83,6 @@ svg.lucide {
 
 .panel {
   background: var(--surface);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
@@ -118,10 +115,8 @@ svg.lucide {
 }
 
 .eyebrow {
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-size: 12px;
+  font-weight: 500;
   color: var(--muted);
 }
 
@@ -1853,7 +1848,7 @@ input[type='range']::-moz-range-thumb {
   justify-items: center;
   align-content: start;
   gap: 48px;
-  background: radial-gradient(1200px 500px at 50% -10%, rgba(60, 207, 191, 0.07), transparent 60%), var(--bg);
+  background: var(--bg);
 }
 .landing__hero { width: min(720px, 100%); display: grid; gap: 14px; justify-items: start; }
 .landing__hero h1 { margin: 0; font-size: clamp(34px, 5.4vw, 56px); line-height: 1.05; letter-spacing: -0.035em; font-weight: 650; }

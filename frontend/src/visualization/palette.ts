@@ -1,3 +1,4 @@
+import { changeOf, riskOf } from '../state/insight';
 import * as THREE from 'three';
 import type { FileInfo, RepoModel } from '../model/repoModel';
 import type { MetricOverlay } from '../types';
@@ -36,6 +37,11 @@ export function metricValue(file: FileInfo, overlay: MetricOverlay, model: RepoM
       return file.degree / model.maxDegree;
     case 'concurrency':
       return file.concurrency > 0 ? 0.45 + 0.55 * Math.min(1, file.concurrency / 10) : 0;
+    case 'risk':
+      // Until churn has loaded, complexity alone (dimmed) so the city doesn't flash.
+      return riskOf(file.path, complexityLevel(file.complexity)) ?? complexityLevel(file.complexity) * 0.3;
+    case 'change':
+      return changeOf(file.path);
   }
 }
 
@@ -44,6 +50,8 @@ export const OVERLAY_INFO: Record<MetricOverlay, { label: string; low: string; h
   size: { label: 'File size', low: 'small', high: 'large' },
   dependencies: { label: 'Dependencies', low: 'isolated', high: 'hub' },
   concurrency: { label: 'Concurrency', low: 'none', high: 'async-heavy' },
+  risk: { label: 'Risky spots', low: 'calm', high: 'complex and changed often' },
+  change: { label: 'Pull request', low: 'untouched', high: 'changed a lot' },
 };
 
 export const ROLE_TINT: Partial<Record<FileInfo['kind'], string>> = {

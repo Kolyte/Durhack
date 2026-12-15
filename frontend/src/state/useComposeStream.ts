@@ -19,6 +19,10 @@ export function useComposeStream() {
   const [phase, setPhase] = useState<Phase>('idle');
   const [status, setStatus] = useState('Paste a public GitHub repo and press Compose');
   const wsRef = useRef<WebSocket | null>(null);
+  const repoRef = useRef<string | null>(null);
+  /** Big repos: how many source files are shown, so "load more" asks for the next stage. */
+  const sampledRef = useRef(0);
+  const nodesRef = useRef<FileNode[]>([]);
 
   /**
    * @param fromGesture true when called from a click. Opening a link (?repo=…) composes without one:
@@ -29,6 +33,8 @@ export function useComposeStream() {
     const unlocked = fromGesture ? audioEngine.unlock() : null;
     audioEngine.stop();
     wsRef.current?.close();
+    repoRef.current = repoUrl;
+    nodesRef.current = [];
     setNodes([]);
     setEdges([]);
     setLibraries([]);
@@ -68,6 +74,7 @@ export function useComposeStream() {
         }
         case 'NODE_METRICS':
           latest = latest.map((n) => (n.id === msg.node.id ? msg.node : n));
+          nodesRef.current = latest;
           setNodes(latest);
           audioEngine.noteAnalysed(msg.node);
           break;
@@ -94,5 +101,59 @@ export function useComposeStream() {
     };
   }, []);
 
-  return { nodes, edges, libraries, meta, phase, status, compose };
+  /** Big repos load in stages: ask for the next batch of the largest source files and add them to the city. */
+  const loadMore = useCallback(() => {
+    const repoUrl = repoRef.current;
+    if (!repoUrl) return;
+    wsRef.current?.close();
+    const ws = new WebSocket(WS_URL);
+    wsRef.current = ws;
+    let latest = nodesRef.current;
+    setPhase('analysing');
+    setStatus('Loading more of the repo…');
+    ws.onopen = () => ws.send(JSON.stringify({ repoUrl, offset: sampledRef.current }));
+    ws.onerror = () => {
+      if (wsRef.current !== ws) return;
+      setPhase('ready');
+      setStatus('Could not load more files. Try again.');
+    };
+    ws.onmessage = (ev) => {
+      if (wsRef.current !== ws) return;
+      const msg = JSON.parse(ev.data) as ComposeEvent;
+      switch (msg.type) {
+        case 'MORE_FILES': {
+          const known = new Set(latest.map((n) => n.id));
+          latest = [...latest, ...msg.nodes.filter((n) => !known.has(n.id))];
+          nodesRef.current = latest;
+          sampledRef.current = msg.sampledCodeFiles;
+          setNodes(latest);
+          setMeta((m) => (m ? { ...m, sampledCodeFiles: msg.sampledCodeFiles } : m));
+          setStatus(`Adding ${msg.nodes.length} more files…`);
+          break;
+        }
+        case 'NODE_METRICS':
+          latest = latest.map((n) => (n.id === msg.node.id ? msg.node : n));
+          nodesRef.current = latest;
+          setNodes(latest);
+          break;
+        case 'EDGE_FOUND':
+          setEdges((prev) => [...prev, { sourceId: msg.sourceId, targetId: msg.targetId }]);
+          break;
+        case 'COMPOSITION_READY':
+          setPhase('ready');
+          setStatus(`${latest.length} files composed`);
+          ws.close();
+          break;
+        case 'ERROR':
+          setPhase('ready');
+          setStatus(msg.message);
+          ws.close();
+          break;
+        default:
+          break;
+      }
+    };
+  }, []);
+
+  return { nodes, edges, libraries, meta, phase, status, compose, loadMore };
 }

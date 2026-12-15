@@ -19,10 +19,12 @@ public class AccountService {
 
     private final UserRepository users;
     private final BillingSettings billing;
+    private final TeamRepository teams;
 
-    public AccountService(UserRepository users, BillingSettings billing) {
+    public AccountService(UserRepository users, BillingSettings billing, TeamRepository teams) {
         this.users = users;
         this.billing = billing;
+        this.teams = teams;
     }
 
     /** GitHub's numeric user id for a signed-in principal, if it is a GitHub sign-in. */
@@ -50,7 +52,17 @@ public class AccountService {
 
     /** Has an active paid Pro subscription. */
     public boolean isProSubscriber(Principal principal) {
-        return current(principal).map(AppUser::pro).orElse(false);
+        return current(principal).map(u -> u.pro() || teamSeat(u.login())).orElse(false);
+    }
+
+    /** Pro through a seat on someone's Sonyx Team. */
+    public boolean teamSeat(String login) {
+        if (teams == null || login == null) return false;
+        try {
+            return teams.hasSeat(login);
+        } catch (DataAccessException e) {
+            return false;
+        }
     }
 
     /**

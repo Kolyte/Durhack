@@ -14,6 +14,8 @@ import { Starfield } from './Starfield';
 import { GalaxyWorld } from './worlds/GalaxyWorld';
 import { TreeWorld } from './worlds/TreeWorld';
 import { CityWorld } from './worlds/CityWorld';
+import { insightStore } from '../state/insight';
+import { recorderStore } from '../state/recorder';
 import { skinDef, styleId, worldDef, type SkinDef } from '../cosmetics/catalog';
 import { windowTexture } from '../cosmetics/windows';
 import { activeLook, shopStore } from '../state/shop';
@@ -163,7 +165,12 @@ export function CodeSculpture({ model, layout, mode, overlay, selectedId, active
   const city = mode === 'city';
   const ramp = city ? skin.ramp : null;
 
+  // Risk and pull request colours change when their data arrives from GitHub.
+  const churn = useStoreSelector(insightStore, (s) => s.churn);
+  const pull = useStoreSelector(insightStore, (s) => s.pull);
   const colors = useMemo(() => {
+    void churn;
+    void pull;
     const out = new Map<string, { color: THREE.Color; metric: number }>();
     const custom = ramp?.map((c) => new THREE.Color(c));
     for (const f of model.files.values()) {
@@ -172,11 +179,12 @@ export function CodeSculpture({ model, layout, mode, overlay, selectedId, active
       out.set(f.id, { color: tint ? new THREE.Color(tint) : custom ? rampFrom(custom, metric) : rampColor(metric), metric });
     }
     return out;
-  }, [model, overlay, ramp]);
+  }, [model, overlay, ramp, churn, pull]);
   const bg = city ? world.background : PALETTE.bg;
   const fogColor = city ? world.fog : PALETTE.bg;
 
   const [step, setStep] = useState<number>(MAX_STEP);
+  const renderLong = useStoreSelector(recorderStore, (r) => r.renderLong);
   const declines = useRef(0);
 
   return (
@@ -184,7 +192,8 @@ export function CodeSculpture({ model, layout, mode, overlay, selectedId, active
       camera={{ position: [14, 12, 18], fov: 48, near: 0.1, far: 600 }}
       // Pixel ratio and MSAA adapt to the frame rate (see QUALITY). The post-processing pass does the
       // anti-aliasing, so the default framebuffer doesn't need its own.
-      dpr={Math.min(DPR_STEPS[step], Math.max(1, deviceDpr))}
+      // While a 4K clip records, render at 4K whatever the screen (see state/recorder.ts).
+      dpr={renderLong ? renderLong / Math.max(window.innerWidth, window.innerHeight) : Math.min(DPR_STEPS[step], Math.max(1, deviceDpr))}
       gl={{ antialias: false, powerPreference: 'high-performance' }}
       onCreated={({ gl, scene }) => {
         // Querying shader logs forces the driver to finish compiling synchronously; skip it in production.

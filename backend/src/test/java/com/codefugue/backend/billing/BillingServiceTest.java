@@ -21,7 +21,7 @@ import static org.mockito.Mockito.when;
 class BillingServiceTest {
 
     private static final String WEBHOOK_SECRET = "whsec_test_secret";
-    private final BillingSettings settings = new BillingSettings("sk_test_x", "price_123", WEBHOOK_SECRET, "£4 / month", "", "gbp");
+    private final BillingSettings settings = new BillingSettings("sk_test_x", "price_123", "", WEBHOOK_SECRET, "£4 / month", "", "gbp");
     private final StripeGateway stripe = mock(StripeGateway.class);
     private final UserRepository users = mock(UserRepository.class);
     private final ShopService shop = mock(ShopService.class);
@@ -95,7 +95,7 @@ class BillingServiceTest {
 
     @Test
     void everythingIsDisabledWithoutKeys() {
-        BillingService off = new BillingService(new BillingSettings("", "", "", "", "", ""), stripe, users, shop);
+        BillingService off = new BillingService(new BillingSettings("", "", "", "", "", "", ""), stripe, users, shop);
         assertEquals(503, assertThrows(BillingException.class, () -> off.checkoutUrl(user(null, null), "x")).status());
         assertEquals(503, assertThrows(BillingException.class, () -> off.handleWebhook("{}", "")).status());
     }

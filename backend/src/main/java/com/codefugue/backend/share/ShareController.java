@@ -1,5 +1,12 @@
 package com.codefugue.backend.share;
 
+import com.codefugue.backend.compose.AnalysisCache;
+import com.codefugue.backend.compose.ComposeEvent;
+import com.codefugue.backend.compose.GitHubAnalyzerService;
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import com.codefugue.backend.ranking.RankingEntry;
 import com.codefugue.backend.ranking.RankingRepository;
 import com.codefugue.backend.wrapped.WrappedService;
@@ -33,10 +40,109 @@ public class ShareController {
 
     private final RankingRepository rankings;
     private final WrappedService wrapped;
+    private final AnalysisCache cities;
+    private final GitHubAnalyzerService analyzer;
+    private final com.codefugue.backend.insight.InsightService insight;
+    /** Pull request clips already drawn (repo#number#sha → GIF). */
+    private final Map<String, byte[]> clips = java.util.Collections.synchronizedMap(new java.util.LinkedHashMap<>(16, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, byte[]> eldest) {
+            return size() > 60;
+        }
+    });
+    /** Repos being analysed because someone asked for their picture (at most a few per hour). */
+    private final Set<String> analysing = ConcurrentHashMap.newKeySet();
+    private final Deque<Long> recentStarts = new ArrayDeque<>();
+    static final int MAX_PICTURE_ANALYSES_PER_HOUR = 30;
 
-    public ShareController(RankingRepository rankings, WrappedService wrapped) {
+    public ShareController(RankingRepository rankings, WrappedService wrapped, AnalysisCache cities, GitHubAnalyzerService analyzer,
+                           com.codefugue.backend.insight.InsightService insight) {
+        this.insight = insight;
         this.rankings = rankings;
         this.wrapped = wrapped;
+        this.cities = cities;
+        this.analyzer = analyzer;
+    }
+
+    /**
+     * The README picture badge: a small card with the repo's Code City. A repo nobody has opened yet is
+     * analysed in the background, so the next request (GitHub refreshes README images) shows its city.
+     */
+    @GetMapping("/badge/{owner}/{repo}/city.svg")
+    public ResponseEntity<String> cityBadge(@PathVariable String owner, @PathVariable String repo) {
+        RepoRef ref = RepoRef.parse(owner, repo);
+        if (ref == null) return ResponseEntity.notFound().build();
+        var faces = cityFaces(ref, 175, 120, 60);
+        return ResponseEntity.ok()
+                .contentType(SVG)
+                .cacheControl(CacheControl.maxAge(Duration.ofHours(faces == null ? 0 : 6)).cachePublic())
+                .body(Badge.city(ref.full(), faces));
+    }
+
+    /**
+     * The pull request bot's clip: an animated GIF of what a public pull request does to the repo's city.
+     * Drawn once per head commit (the bot adds ?sha=… so GitHub's image proxy fetches a new one after a push).
+     */
+    @GetMapping("/og/pr/{owner}/{repo}/{number}.gif")
+    public ResponseEntity<byte[]> pullRequestClip(@PathVariable String owner, @PathVariable String repo, @PathVariable int number,
+                                                  @org.springframework.web.bind.annotation.RequestParam(required = false) String sha) throws Exception {
+        RepoRef ref = RepoRef.parse(owner, repo);
+        if (ref == null || number < 1) return ResponseEntity.notFound().build();
+        var snap = cities.snapshot(ref.full());
+        if (snap.isEmpty()) {
+            analyseInBackground(ref.full());
+            return ResponseEntity.status(503).header("Retry-After", "30").build();
+        }
+        String key = ref.key() + "#" + number + "#" + (sha == null ? "" : sha);
+        byte[] gif = clips.get(key);
+        if (gif == null) {
+            Map<String, Object> pr;
+            try {
+                pr = insight.pull(ref.owner(), ref.name(), number, null);
+            } catch (Exception e) {
+                return ResponseEntity.notFound().build();
+            }
+            @SuppressWarnings("unchecked")
+            java.util.List<Map<String, Object>> files = (java.util.List<Map<String, Object>>) pr.get("files");
+            java.util.List<PrClip.Change> changes = files.stream().map(f -> new PrClip.Change((String) f.get("path"),
+                    (String) f.get("status"), (int) f.get("additions"), (int) f.get("deletions"))).toList();
+            gif = PrClip.gif(snap.get(), changes, "#" + number + " " + pr.get("title"));
+            clips.put(key, gif);
+        }
+        return ResponseEntity.ok().contentType(MediaType.IMAGE_GIF)
+                .cacheControl(CacheControl.maxAge(Duration.ofHours(sha == null ? 1 : 24)).cachePublic()).body(gif);
+    }
+
+    /** The repo's city, fitted into width × height, or null while it hasn't been analysed (then it starts). */
+    private java.util.List<CityPicture.Face> cityFaces(RepoRef ref, int width, int height, int maxFiles) {
+        var snap = cities.snapshot(ref.full());
+        if (snap.isPresent() && !snap.get().nodes().isEmpty()) return CityPicture.faces(snap.get(), width, height, maxFiles);
+        analyseInBackground(ref.full());
+        return null;
+    }
+
+    private void analyseInBackground(String repo) {
+        synchronized (recentStarts) {
+            long now = System.currentTimeMillis();
+            while (!recentStarts.isEmpty() && now - recentStarts.peekFirst() > 3_600_000) recentStarts.pollFirst();
+            if (recentStarts.size() >= MAX_PICTURE_ANALYSES_PER_HOUR || !analysing.add(repo.toLowerCase(Locale.ROOT))) return;
+            recentStarts.addLast(now);
+        }
+        Thread.startVirtualThread(() -> {
+            try {
+                java.util.List<ComposeEvent> events = new java.util.ArrayList<>();
+                analyzer.analyzeAndStream("https://github.com/" + repo, GitHubAnalyzerService.MAX_CODE_FILES, null, ev -> {
+                    synchronized (events) {
+                        events.add(ev);
+                    }
+                });
+                synchronized (events) {
+                    cities.put(events, GitHubAnalyzerService.MAX_CODE_FILES);
+                }
+            } finally {
+                analysing.remove(repo.toLowerCase(Locale.ROOT));
+            }
+        });
     }
 
     @GetMapping("/badge/{owner}/{repo}.svg")
@@ -99,7 +205,8 @@ public class ShareController {
         RepoRef ref = RepoRef.parse(owner, repo);
         if (ref == null) return ResponseEntity.notFound().build();
         RankingEntry entry = lookup(ref).orElse(null);
-        return png(OgImages.repoCard(ref.full(), entry, entry == null ? 0 : rank(entry.score())));
+        var city = cityFaces(ref, 680, 500, 160);
+        return png(OgImages.repoCard(ref.full(), entry, entry == null ? 0 : rank(entry.score()), city));
     }
 
     @GetMapping("/og/w/{login}.png")

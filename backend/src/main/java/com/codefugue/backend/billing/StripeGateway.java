@@ -12,6 +12,10 @@ public interface StripeGateway {
     String createCheckoutSession(String customerId, String priceId, String successUrl, String cancelUrl,
                                  String clientReferenceId) throws Exception;
 
+    /** Creates a Team subscription Checkout Session with one seat per person (seats is the quantity). */
+    String createTeamCheckoutSession(String customerId, String priceId, long seats, String successUrl, String cancelUrl,
+                                     String clientReferenceId) throws Exception;
+
     /**
      * Creates a one-time payment Checkout Session for a single item with an inline price; returns its URL.
      * The metadata is copied onto the session so the webhook knows what was bought, and by whom.

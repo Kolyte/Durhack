@@ -11,6 +11,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -25,13 +26,20 @@ import java.util.regex.Pattern;
 @Service
 public class GitHubAnalyzerService {
 
-    static final int MAX_CODE_FILES = 48;
+    public static final int MAX_CODE_FILES = 48;
     /** Pro subscribers get bigger repositories analysed. */
     public static final int PRO_MAX_CODE_FILES = 120;
     static final int MAX_CONFIG_FILES = 8;
     static final int MAX_DOC_FILES = 6;
     private static final int MAX_CONCURRENT_FETCHES = 12;
     private static final int MAX_EDGES_PER_FILE = 6;
+    /** Larger "source" files are almost always generated (register maps, bundles, data tables): skipped. */
+    static final int MAX_FILE_BYTES = 400_000;
+    /** Big repos load in stages: each stage adds this many more of the largest source files. */
+    public static final int STAGE_FILES = 48;
+    /** How far "load more" may go: free accounts get two stages, Pro many more. */
+    public static final int MAX_TOTAL_FILES = 96;
+    public static final int PRO_MAX_TOTAL_FILES = 480;
 
     private static final Set<String> CODE_EXTS = Set.of(
             ".java", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".py", ".go", ".rs", ".cpp", ".cc", ".h", ".hpp",
@@ -66,7 +74,10 @@ public class GitHubAnalyzerService {
     private final HttpClient http = HttpClient.newBuilder()
             .followRedirects(HttpClient.Redirect.NORMAL)
             .proxy(ProxySelector.getDefault()) // honour -Dhttps.proxyHost etc. if set
+            .connectTimeout(Duration.ofSeconds(10))
             .build();
+    /** One slow file must not hold up the whole city: each request gives up after this long. */
+    private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(25);
     private final JsonMapper mapper = JsonMapper.builder().build();
     /** From GITHUB_TOKEN: an environment variable or a line in backend/.env (see application.properties). */
     private final String githubToken;
@@ -93,6 +104,15 @@ public class GitHubAnalyzerService {
      * @param userToken    the signed-in user's GitHub token (private repos, Pro), or null for public access.
      */
     public void analyzeAndStream(String repoUrl, int maxCodeFiles, String userToken, Consumer<ComposeEvent> emit) {
+        analyzeAndStream(repoUrl, maxCodeFiles, 0, userToken, emit);
+    }
+
+    /**
+     * @param offset 0 for the first stage (the repo tree, config, docs and the largest source files). A later
+     *               stage ("load more") skips the {@code offset} largest source files already shown and sends
+     *               the next {@code maxCodeFiles} as a {@link ComposeEvent.MoreFiles} event.
+     */
+    public void analyzeAndStream(String repoUrl, int maxCodeFiles, int offset, String userToken, Consumer<ComposeEvent> emit) {
         try {
             String[] parts = parseOwnerRepo(repoUrl);
             String owner = parts[0], repo = parts[1];
@@ -110,7 +130,7 @@ public class GitHubAnalyzerService {
             for (JsonNode item : treeRoot.path("tree")) {
                 if (!"blob".equals(item.path("type").asString())) continue;
                 String path = item.path("path").asString();
-                if (isIgnored(path)) continue;
+                if (isIgnored(path) || item.path("size").asInt() > MAX_FILE_BYTES) continue;
                 switch (classifyRole(path)) {
                     case "config" -> config.add(item);
                     case "docs" -> docs.add(item);
@@ -131,22 +151,26 @@ public class GitHubAnalyzerService {
             docs.sort(byShallowThenSize);
 
             List<JsonNode> selected = new ArrayList<>();
-            selected.addAll(code.stream().limit(maxCodeFiles).toList());
-            selected.addAll(config.stream().limit(MAX_CONFIG_FILES).toList());
-            selected.addAll(docs.stream().limit(MAX_DOC_FILES).toList());
-
-            List<FileNode> initialNodes = new ArrayList<>();
-            for (JsonNode item : selected) {
-                String path = item.path("path").asString();
-                String dir = path.contains("/") ? path.substring(0, path.lastIndexOf('/')) : "";
-                int depth = (int) path.chars().filter(ch -> ch == '/').count();
-                int approxLoc = Math.max(5, item.path("size").asInt() / 35);
-                initialNodes.add(new FileNode(path, path, dir, depth, approxLoc, 1, 0, 0, classifyRole(path), false));
+            int from = Math.min(offset, code.size());
+            int to = Math.min(code.size(), from + maxCodeFiles);
+            selected.addAll(code.subList(from, to));
+            if (offset == 0) {
+                selected.addAll(config.stream().limit(MAX_CONFIG_FILES).toList());
+                selected.addAll(docs.stream().limit(MAX_DOC_FILES).toList());
             }
 
-            int sampledCode = Math.min(code.size(), maxCodeFiles);
-            emit.accept(new ComposeEvent.RepoTree(owner + "/" + repo, branch, bpm, stars, code.size(), sampledCode,
-                    treeRoot.path("truncated").asBoolean(false), privateRepo, initialNodes));
+            List<FileNode> initialNodes = new ArrayList<>();
+            for (JsonNode item : selected) initialNodes.add(baseNode(item));
+            // Imports may point at files from earlier stages, so resolve them against everything shown so far.
+            List<FileNode> known = new ArrayList<>(initialNodes);
+            for (JsonNode item : code.subList(0, from)) known.add(baseNode(item));
+
+            if (offset == 0) {
+                emit.accept(new ComposeEvent.RepoTree(owner + "/" + repo, branch, bpm, stars, code.size(), to,
+                        treeRoot.path("truncated").asBoolean(false), privateRepo, initialNodes));
+            } else {
+                emit.accept(new ComposeEvent.MoreFiles(initialNodes, to));
+            }
 
             Semaphore limiter = new Semaphore(MAX_CONCURRENT_FETCHES);
             try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
@@ -164,7 +188,7 @@ public class GitHubAnalyzerService {
                             }
 
                             if (isCode(node)) {
-                                for (String targetId : resolveImports(text, initialNodes, node.id())) {
+                                for (String targetId : resolveImports(text, known, node.id())) {
                                     emit.accept(new ComposeEvent.EdgeFound(node.id(), targetId));
                                 }
                             }
@@ -197,6 +221,14 @@ public class GitHubAnalyzerService {
                 emit.accept(new ComposeEvent.ErrorEvent("Couldn't read that repository: " + msg));
             }
         }
+    }
+
+    private static FileNode baseNode(JsonNode item) {
+        String path = item.path("path").asString();
+        String dir = path.contains("/") ? path.substring(0, path.lastIndexOf('/')) : "";
+        int depth = (int) path.chars().filter(ch -> ch == '/').count();
+        int approxLoc = Math.max(5, item.path("size").asInt() / 35);
+        return new FileNode(path, path, dir, depth, approxLoc, 1, 0, 0, classifyRole(path), false);
     }
 
     FileNode scanFile(FileNode base, String text) {
@@ -298,6 +330,7 @@ public class GitHubAnalyzerService {
     /** The user's token (private repos) wins; otherwise the server's GITHUB_TOKEN for API calls. */
     private String fetchText(String url, String userToken) throws Exception {
         HttpRequest.Builder req = HttpRequest.newBuilder(URI.create(url))
+                .timeout(REQUEST_TIMEOUT)
                 .header("User-Agent", "Sonyx");
         if (userToken != null && !userToken.isBlank()) {
             req.header("Authorization", "Bearer " + userToken);

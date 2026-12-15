@@ -9,6 +9,7 @@ import { accountStore, loadMe, openPricing } from '../state/account';
 import { cachedExplanation, explainWithGemini, GeminiError, geminiStatus, type GeminiExplanation } from '../state/gemini';
 import { useStore } from '../state/store';
 import type { Manifest, RepoMeta } from '../types';
+import { FileHistory } from './FileHistory';
 
 const ROLE_LABEL: Record<FileInfo['kind'], string> = {
   source: 'Source file',
@@ -156,6 +157,8 @@ export function FileInspector({
       </dl>
 
       <WhatItsFor key={file.id} file={file} model={model} meta={meta} />
+
+      {meta && <FileHistory key={`h-${file.id}`} file={file} meta={meta} />}
 
       <button className="btn btn--primary btn--block" onClick={() => audioEngine.playSignature(file)}>
         <Music2 size={15} /> Play this file's motif

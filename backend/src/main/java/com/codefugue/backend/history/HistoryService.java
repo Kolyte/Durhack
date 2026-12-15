@@ -54,17 +54,26 @@ public class HistoryService {
     }
 
     public Map<String, Object> timeline(String owner, String repo, List<String> paths, int points, String userToken) throws Exception {
-        String key = (owner + "/" + repo).toLowerCase() + "#" + points + "#" + paths.hashCode();
+        return timeline(owner, repo, paths, points, userToken, null);
+    }
+
+    /** @param sinceDays only the last this many days (the weekly clip), or null for the whole history */
+    public Map<String, Object> timeline(String owner, String repo, List<String> paths, int points, String userToken, Integer sinceDays) throws Exception {
+        String key = (owner + "/" + repo).toLowerCase() + "#" + points + "#" + paths.hashCode() + "#" + sinceDays;
         if (userToken == null) {
             var hit = cache.get(key);
             if (hit != null && System.currentTimeMillis() - hit.getKey() < CACHE_MS) return hit.getValue();
         }
         String base = "/repos/" + owner + "/" + repo;
         String branch = github.page(base, userToken).body().path("default_branch").asString("main");
-        String commits = base + "/commits?sha=" + URLEncoder.encode(branch, StandardCharsets.UTF_8) + "&per_page=1";
-        int total = lastPage(github.page(commits, userToken).link());
+        String commits = base + "/commits?sha=" + URLEncoder.encode(branch, StandardCharsets.UTF_8) + "&per_page=1"
+                + (sinceDays == null ? "" : "&since=" + java.time.Instant.now().minus(sinceDays, java.time.temporal.ChronoUnit.DAYS)
+                        .truncatedTo(java.time.temporal.ChronoUnit.SECONDS));
+        var first = github.page(commits, userToken);
+        // lastPage() is 1 without a Link header: one commit, or (in a window) possibly none.
+        int total = first.link() == null && first.body().isArray() && first.body().isEmpty() ? 0 : lastPage(first.link());
 
-        List<Integer> pages = samplePages(total, points);
+        List<Integer> pages = total == 0 ? List.of() : samplePages(total, points);
         List<Map<String, Object>> snapshots = new ArrayList<>();
         try (var pool = Executors.newVirtualThreadPerTaskExecutor()) {
             List<Future<Map<String, Object>>> jobs = new ArrayList<>();

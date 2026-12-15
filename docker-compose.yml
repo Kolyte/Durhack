@@ -22,6 +22,17 @@ services:
       STRIPE_PRICE_ID: ${STRIPE_PRICE_ID:-}
       STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
       STRIPE_PRICE_LABEL: ${STRIPE_PRICE_LABEL:-}
+      # Optional: Sonyx Team (a per-seat price; seats = quantity).
+      STRIPE_TEAM_PRICE_ID: ${STRIPE_TEAM_PRICE_ID:-}
+      STRIPE_TEAM_PRICE_LABEL: ${STRIPE_TEAM_PRICE_LABEL:-}
+      # Optional: the pull request bot (the Sonyx GitHub App's ID, private key and webhook secret).
+      GITHUB_APP_ID: ${GITHUB_APP_ID:-}
+      GITHUB_APP_PRIVATE_KEY: ${GITHUB_APP_PRIVATE_KEY:-}
+      GITHUB_WEBHOOK_SECRET: ${GITHUB_WEBHOOK_SECRET:-}
+      # Famous repos analysed ahead of time; the first opens on a first visit.
+      FEATURED_REPOS: ${FEATURED_REPOS:-}
+      # GitHub logins that may see the usage numbers (/stats.html).
+      ADMIN_LOGINS: ${ADMIN_LOGINS:-}
       APP_BASE_URL: ${APP_BASE_URL:-}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-}
       SHOP_CURRENCY: ${SHOP_CURRENCY:-gbp}

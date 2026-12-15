@@ -1,5 +1,6 @@
 package com.codefugue.backend.share;
 
+import java.util.List;
 import java.util.Locale;
 
 /** A shields.io-style README badge: "🎧 sonyx | score 74.2 · #12". Plain SVG, no external fonts. */
@@ -46,5 +47,41 @@ final class Badge {
                   </g>
                 </svg>
                 """, total, l, v, lw, vw, color, lw / 2.0, lw + vw / 2.0);
+    }
+
+    /**
+     * The picture badge for READMEs: a small card with the repo's Code City and "Listen on Sonyx".
+     * Plain SVG with system fonts (GitHub shows README images through its image proxy, which allows SVG).
+     */
+    static String city(String repo, List<CityPicture.Face> faces) {
+        String name = RepoRef.escape(repo.length() > 28 ? repo.substring(0, 27) + "…" : repo);
+        String picture = faces == null ? skyline() : CityPicture.svg(faces, 250, 10);
+        return String.format(Locale.ROOT, """
+                <svg xmlns="http://www.w3.org/2000/svg" width="440" height="140" viewBox="0 0 440 140" role="img" aria-label="Listen to %1$s on Sonyx">
+                  <title>Listen to %1$s on Sonyx</title>
+                  <rect width="440" height="140" rx="10" fill="#0c0d14"/>
+                  %2$s
+                  <g font-family="Verdana,Geneva,DejaVu Sans,sans-serif">
+                    <text x="20" y="34" font-size="13" font-weight="bold" fill="#ffffff">Sonyx</text>
+                    <text x="20" y="66" font-size="15" font-weight="bold" fill="#ffffff">%1$s</text>
+                    <circle cx="36" cy="102" r="16" fill="#f5c518"/>
+                    <path d="M31 94 L31 110 L44 102 Z" fill="#2b2a28"/>
+                    <text x="60" y="98" font-size="13" font-weight="bold" fill="#f5c518">Listen to this repo</text>
+                    <text x="60" y="115" font-size="10" fill="#94a3b8">as a 3D city with music</text>
+                  </g>
+                </svg>
+                """, name, picture);
+    }
+
+    /** A generic little skyline while the repo's own city is being analysed. */
+    private static String skyline() {
+        StringBuilder sb = new StringBuilder();
+        int[] hs = {38, 62, 46, 84, 54, 72, 40, 58};
+        String[] cs = {"#2ec4b6", "#6d7cff", "#2ec4b6", "#ff5cb4", "#6d7cff", "#a46cff", "#2ec4b6", "#6d7cff"};
+        for (int i = 0; i < hs.length; i++) {
+            sb.append(String.format(Locale.ROOT, "<rect x=\"%d\" y=\"%d\" width=\"16\" height=\"%d\" rx=\"2\" fill=\"%s\"/>",
+                    262 + i * 20, 120 - hs[i], hs[i], cs[i]));
+        }
+        return sb.toString();
     }
 }

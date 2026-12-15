@@ -22,9 +22,17 @@ public class AccountController {
     private final BillingSettings billing;
     private final boolean signInAvailable;
     private final GitHubTokens tokens;
+    private final TeamRepository teams;
+    private final java.util.Set<String> admins;
+    private final String teamPriceLabel;
 
     public AccountController(AccountService accounts, BillingSettings billing,
-                             ObjectProvider<ClientRegistrationRepository> clients, GitHubTokens tokens) {
+                             ObjectProvider<ClientRegistrationRepository> clients, GitHubTokens tokens, TeamRepository teams,
+                             @org.springframework.beans.factory.annotation.Value("${ADMIN_LOGINS:}") String admins,
+                             @org.springframework.beans.factory.annotation.Value("${STRIPE_TEAM_PRICE_LABEL:}") String teamPriceLabel) {
+        this.teams = teams;
+        this.admins = java.util.Set.copyOf(java.util.Arrays.stream(admins.toLowerCase().split(",")).map(String::trim).filter(a -> !a.isEmpty()).toList());
+        this.teamPriceLabel = teamPriceLabel.trim();
         this.accounts = accounts;
         this.billing = billing;
         this.tokens = tokens;
@@ -38,6 +46,8 @@ public class AccountController {
         out.put("billingEnabled", billing.enabled());
         out.put("priceLabel", billing.priceLabel());
         out.put("canUsePro", accounts.canUsePro(principal));
+        out.put("teamEnabled", billing.teamEnabled());
+        out.put("teamPriceLabel", teamPriceLabel);
         out.put("signedIn", principal != null && AccountService.githubId(principal).isPresent());
         accounts.current(principal).ifPresent(u -> {
             out.put("login", u.login());
@@ -52,6 +62,15 @@ public class AccountController {
             out.put("privateReposMode", tokens.appMode() ? "app" : "oauth");
             out.put("privateConnectUrl", tokens.connectUrl());
             out.put("privateManageUrl", tokens.manageUrl());
+            out.put("teamSeat", !u.pro() && accounts.teamSeat(u.login()));
+            boolean owner = false;
+            try {
+                owner = u.pro() && teams.find(u.id()).isPresent();
+            } catch (Exception ignored) {
+                // database down: no team page
+            }
+            out.put("teamOwner", owner);
+            out.put("admin", admins.contains(u.login().toLowerCase()));
         });
         return out;
     }

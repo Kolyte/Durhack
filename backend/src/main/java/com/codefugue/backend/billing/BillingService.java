@@ -1,6 +1,7 @@
 package com.codefugue.backend.billing;
 
 import com.codefugue.backend.account.AppUser;
+import com.codefugue.backend.account.TeamRepository;
 import com.codefugue.backend.account.UserRepository;
 import com.codefugue.backend.shop.ShopService;
 import com.stripe.exception.EventDataObjectDeserializationException;
@@ -34,12 +35,19 @@ public class BillingService {
     private final StripeGateway stripe;
     private final UserRepository users;
     private final ShopService shop;
+    private final TeamRepository teams;
 
     public BillingService(BillingSettings settings, StripeGateway stripe, UserRepository users, ShopService shop) {
+        this(settings, stripe, users, shop, null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public BillingService(BillingSettings settings, StripeGateway stripe, UserRepository users, ShopService shop, TeamRepository teams) {
         this.settings = settings;
         this.stripe = stripe;
         this.users = users;
         this.shop = shop;
+        this.teams = teams;
         if (settings.enabled()) log.info("Billing enabled (Stripe): Pro features require a subscription");
         else log.info("Billing disabled: set STRIPE_SECRET_KEY, STRIPE_PRICE_ID and STRIPE_WEBHOOK_SECRET to enable it."
                 + " Until then Pro features are open to everyone.");
@@ -56,6 +64,23 @@ public class BillingService {
             throw e;
         } catch (Exception e) {
             log.warn("Stripe checkout failed for user {}: {}", user.id(), e.getMessage());
+            throw new BillingException(502, "stripe_error", "Could not start checkout. Please try again.");
+        }
+    }
+
+    /** Sonyx Team: a per-seat subscription (2–100 seats, adjustable on the Checkout page). */
+    public String teamCheckoutUrl(AppUser user, String baseUrl, int seats) {
+        requireEnabled();
+        if (!settings.teamEnabled()) throw new BillingException(503, "team_disabled", "Team plans aren't on sale yet");
+        if (user.pro()) throw new BillingException(409, "already_pro", "You already have a subscription. Change it in Manage billing.");
+        try {
+            String customer = ensureCustomer(user);
+            return stripe.createTeamCheckoutSession(customer, settings.teamPriceId(), Math.clamp(seats, 2, 100),
+                    baseUrl + "/?checkout=success&plan=team", baseUrl + "/pricing.html?checkout=cancelled", Long.toString(user.id()));
+        } catch (BillingException e) {
+            throw e;
+        } catch (Exception e) {
+            log.warn("Stripe team checkout failed for user {}: {}", user.id(), e.getMessage());
             throw new BillingException(502, "stripe_error", "Could not start checkout. Please try again.");
         }
     }
@@ -98,6 +123,12 @@ public class BillingService {
                 Subscription sub = (Subscription) dataObject(event);
                 String status = event.getType().endsWith(".deleted") ? "canceled" : sub.getStatus();
                 boolean matched = users.updateSubscription(sub.getCustomer(), sub.getId(), status, periodEnd(sub));
+                // Team subscriptions: the quantity is the number of seats.
+                SubscriptionItem item = sub.getItems() == null || sub.getItems().getData() == null || sub.getItems().getData().isEmpty()
+                        ? null : sub.getItems().getData().get(0);
+                if (teams != null && item != null && item.getPrice() != null && settings.teamPriceId().equals(item.getPrice().getId())) {
+                    teams.setSeats(sub.getCustomer(), item.getQuantity() == null ? 1 : item.getQuantity().intValue());
+                }
                 log.info("Stripe {}: customer {} → {}{}", event.getType(), sub.getCustomer(), status,
                         matched ? "" : " (no matching user)");
             }

@@ -32,7 +32,8 @@ import org.springframework.security.web.util.matcher.NegatedRequestMatcher;
  *
  * Sign-in is "Sign in with GitHub" (OAuth2), enabled when GITHUB_CLIENT_ID / GITHUB_CLIENT_SECRET are set.
  * Sessions are cookies; state-changing requests carry a CSRF token (XSRF-TOKEN cookie → X-XSRF-TOKEN header),
- * except Stripe's webhook, which is authenticated by its signature instead.
+ * except the Stripe and GitHub webhooks, which are authenticated by their signatures instead, and anonymous
+ * usage events (sent with navigator.sendBeacon, which can't add headers; they change nothing but a counter).
  */
 @Configuration
 public class SecurityConfig {
@@ -45,7 +46,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/billing/checkout", "/api/billing/portal", "/api/shop/checkout", "/api/shop/loadout")
                         .authenticated()
                         .anyRequest().permitAll())
-                .csrf(csrf -> csrf.spa().ignoringRequestMatchers("/api/stripe/webhook"))
+                .csrf(csrf -> csrf.spa().ignoringRequestMatchers("/api/stripe/webhook", "/api/github/webhook", "/api/events"))
                 // Pages may not be framed (clickjacking), except the embeddable player (?embed=1), which
                 // shows no account, shop or payment controls.
                 .headers(h -> h

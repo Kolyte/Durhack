@@ -1,18 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
-import { Compass, Disc3, Menu, ShoppingBag, Swords, Trophy, X } from 'lucide-react';
+import { Compass, Disc3, Menu, ShoppingBag, Swords, Trophy, X, Tag } from 'lucide-react';
 import { accountStore, loadMe } from '../state/account';
 import { AccountMenu } from './AccountMenu';
 import { Logo } from './Logo';
 import { PricingModal } from './PricingModal';
 import { Toast } from './Toast';
 
-export type Section = 'explore' | 'leaderboard' | 'battles' | 'wrapped';
+export type Section = 'explore' | 'leaderboard' | 'battles' | 'wrapped' | 'pricing';
 
 const LINKS: { id: Section; label: string; href: string; icon: typeof Compass; hint: string }[] = [
   { id: 'explore', label: 'Explore', href: '/', icon: Compass, hint: 'See and hear a repository' },
   { id: 'leaderboard', label: 'Leaderboard', href: '/ranking.html', icon: Trophy, hint: 'Top Code DNA scores' },
   { id: 'battles', label: 'Battles', href: '/battle.html', icon: Swords, hint: 'Two repos head to head' },
   { id: 'wrapped', label: 'Wrapped', href: '/wrapped.html', icon: Disc3, hint: 'Your GitHub year as music' },
+  { id: 'pricing', label: 'Pricing', href: '/pricing.html', icon: Tag, hint: 'Free, Pro and Team' },
 ];
 
 /**

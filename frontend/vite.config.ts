@@ -6,13 +6,16 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   plugins: [react()],
   build: {
-    // Pages: the composer (index.html), the leaderboard (ranking.html), Sonyx Wrapped (wrapped.html) and repo battles (battle.html).
+    // Pages: the composer (index.html), the leaderboard (ranking.html), Sonyx Wrapped (wrapped.html), repo battles (battle.html),
+    // pricing (pricing.html) and the admins' usage numbers (stats.html).
     rolldownOptions: {
       input: {
         main: resolve(__dirname, 'index.html'),
         ranking: resolve(__dirname, 'ranking.html'),
         wrapped: resolve(__dirname, 'wrapped.html'),
         battle: resolve(__dirname, 'battle.html'),
+        pricing: resolve(__dirname, 'pricing.html'),
+        stats: resolve(__dirname, 'stats.html'),
       },
     },
   },

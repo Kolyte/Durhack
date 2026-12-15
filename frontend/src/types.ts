@@ -43,6 +43,7 @@ export interface Manifest {
 
 export type ComposeEvent =
   | ({ type: 'REPO_TREE'; nodes: FileNode[] } & RepoMeta)
+  | { type: 'MORE_FILES'; nodes: FileNode[]; sampledCodeFiles: number }
   | { type: 'NODE_METRICS'; node: FileNode }
   | { type: 'EDGE_FOUND'; sourceId: string; targetId: string }
   | ({ type: 'DEPENDENCIES' } & Manifest)
@@ -50,4 +51,5 @@ export type ComposeEvent =
   | { type: 'ERROR'; message: string };
 
 export type ViewMode = 'city' | 'galaxy' | 'tree';
-export type MetricOverlay = 'complexity' | 'size' | 'dependencies' | 'concurrency';
+/** risk: complex files that change often (needs churn from GitHub); change: what an open pull request touches. */
+export type MetricOverlay = 'complexity' | 'size' | 'dependencies' | 'concurrency' | 'risk' | 'change';

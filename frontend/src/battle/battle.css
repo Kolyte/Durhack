@@ -77,7 +77,7 @@ body { margin: 0; background: radial-gradient(ellipse at 20% 0%, rgba(45, 212, 1
 .wrapped__brand { color: var(--teal); font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; text-decoration: none; }
 
 /* Redesign */
-body { background: radial-gradient(1200px 420px at 50% -10%, rgba(60, 207, 191, 0.06), transparent 60%), var(--bg); }
+body { background: var(--bg); }
 .battle { padding-top: 32px; }
 .battle__head { justify-items: start; text-align: left; }
 .battle__head h1 { font-weight: 650; letter-spacing: -0.03em; }

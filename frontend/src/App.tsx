@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pause, Play, Route, Volume2, X } from 'lucide-react';
+import { Volume2 } from 'lucide-react';
 import { LogoMark } from './components/Logo';
 import { submitRanking } from './api/rankings';
 import { audioEngine, engineStore } from './audio/AudioEngine';
@@ -7,8 +7,6 @@ import { PRESETS, type PresetId } from './audio/presets';
 import { FileInspector } from './components/FileInspector';
 import { HoverTooltip } from './components/HoverTooltip';
 import { hoverStore } from './state/hover';
-import { MetricsPanel } from './components/MetricsPanel';
-import { PlaybackControls } from './components/PlaybackControls';
 import { EmbedBar, IS_EMBED } from './components/EmbedBar';
 import { Landing } from './components/HeroPicks';
 import { FileFinder } from './components/FileFinder';
@@ -31,7 +29,11 @@ import { HowToRead } from './components/HowToRead';
 import { seenHowTo } from './state/howto';
 import { NowPlayingCaption, NowPlayingTag } from './components/NowPlaying';
 import { LibraryTag } from './visualization/shapes/LibraryMoons';
-import { ViewControls } from './components/ViewControls';
+import { Deck, type Drawer } from './components/deck/Deck';
+import { FeaturedIntro, type Featured } from './components/FeaturedIntro';
+import { PullCard } from './components/PullCard';
+import { applyPull, closePull, insightStore, openPull, resetInsight } from './state/insight';
+import { track } from './state/track';
 import { computeCodeDna } from './model/codeDna';
 import { buildRepoModel } from './model/repoModel';
 import { useStoreSelector } from './state/store';
@@ -44,7 +46,7 @@ import { computeLayout } from './visualization/layouts';
 import { HubLabelLayer } from './visualization/HubLabels';
 
 export default function App() {
-  const { nodes, edges, libraries, meta, phase, status, compose } = useComposeStream();
+  const { nodes, edges, libraries, meta, phase, status, compose, loadMore } = useComposeStream();
   const [mode, setMode] = useState<ViewMode>('city');
   // Trying on or equipping a shop item shows Code City, where skins, buildings and worlds apply.
   const showCity = useStoreSelector(shopStore, (s) => s.showCity);
@@ -56,19 +58,18 @@ export default function App() {
   const [tour, setTour] = useState<TourState>('off');
   const [howto, setHowto] = useState(false);
   const compact = useMediaQuery(COMPACT_QUERY);
-  /** Phones: which control sheet is open above the bottom bar. */
-  const [sheet, setSheet] = useState<'view' | 'music' | 'dna' | null>(null);
-  const playing = useStoreSelector(engineStore, (e) => e.playing);
-  const chord = useStoreSelector(engineStore, (e) => e.chord);
-  const sectionTitle = useStoreSelector(engineStore, (e) =>
-    e.mode === 'analysing' ? 'Listening to the analysis…' : (e.sections[e.sectionIndex]?.title ?? ''),
-  );
+  /** Which drawer is open above the deck (Sound, Share, Repo; View on phones). */
+  const [sheet, setSheet] = useState<Drawer | null>(null);
   // Only re-render App when the active directory changes, not on every bar/chord (that blocked audio).
   const activeGroup = useStoreSelector(engineStore, (e) =>
     e.mode === 'composition' ? (e.sections[e.sectionIndex]?.groupKey ?? null) : null,
   );
 
-  const model = useMemo(() => buildRepoModel(nodes, edges), [nodes, edges]);
+  // An open pull request: the city as it would be after it (new floors, new buildings), or as it is now.
+  const pull = useStoreSelector(insightStore, (s) => s.pull);
+  const pullAfter = useStoreSelector(insightStore, (s) => s.pullAfter);
+  const shownNodes = useMemo(() => (pull && pullAfter ? applyPull(nodes, pull) : nodes), [nodes, pull, pullAfter]);
+  const model = useMemo(() => buildRepoModel(shownNodes, edges), [shownNodes, edges]);
   const dna = useMemo(() => computeCodeDna(model, meta), [model, meta]);
   // Layout only reacts to modularity in coarse steps so clusters don't shuffle while edges stream in.
   const modularityStep = Math.round(dna.modularity * 4) / 4;
@@ -84,18 +85,38 @@ export default function App() {
   useEffect(() => void initAccount().then(initShop), []);
   useEffect(() => audioEngine.setModel(model, dna), [model, dna]);
 
-  // When analysis finishes, switch from the "listening" intro to the full composition.
+  // When analysis finishes, switch from the "listening" intro to the full composition. It is composed again when
+  // more files load or a pull request changes the city, so you hear the difference.
   const composedFor = useRef<string | null>(null);
+  const rankedFor = useRef<string | null>(null);
   useEffect(() => {
-    if (phase === 'ready' && meta && composedFor.current !== meta.repoName && model.files.size > 0) {
-      composedFor.current = meta.repoName;
+    const key = meta ? `${meta.repoName}|${model.files.size}|${pull?.number ?? ''}|${pullAfter}` : null;
+    if (phase === 'ready' && meta && key && composedFor.current !== key && model.files.size > 0) {
+      const wasPlaying = engineStore.get().playing;
+      composedFor.current = key;
       audioEngine.loadComposition(model, dna);
-      if (!meta.privateRepo) {
-        void submitRanking(meta, dna);
-        rememberRepo(meta.repoName, sonyxScore(dna));
+      if (wasPlaying) audioEngine.start();
+      if (rankedFor.current !== meta.repoName) {
+        rankedFor.current = meta.repoName;
+        track('repo_ready', meta.privateRepo ? undefined : meta.repoName, true);
+        if (!meta.privateRepo) {
+          void submitRanking(meta, dna);
+          rememberRepo(meta.repoName, sonyxScore(dna));
+        }
       }
     }
-  }, [phase, meta, model, dna]);
+  }, [phase, meta, model, dna, pull, pullAfter]);
+
+  // A new repo: forget the last one's risk data and pull request.
+  useEffect(() => resetInsight(meta?.repoName ?? null), [meta?.repoName]);
+  // A pull request shows in its own colour; closing it goes back to complexity.
+  useEffect(() => {
+    if (pull) {
+      setOverlay('change');
+      setIntro(null);
+    }
+    else setOverlay((o) => (o === 'change' ? 'complexity' : o));
+  }, [pull]);
 
   const onCompose = useCallback(
     (url: string, fromGesture = true) => {
@@ -103,10 +124,43 @@ export default function App() {
       setSelectedId(null);
       setTour('off');
       setSheet(null);
+      closePull();
+      track('repo_open', /^(https:\/\/github\.com\/)?[\w.-]+\/[\w.-]+\/?$/.test(url) ? url.replace('https://github.com/', '').replace(/\/$/, '') : undefined);
       void compose(url, fromGesture);
     },
     [compose],
   );
+
+  // First visit (no ?repo=): open a famous repo the server keeps analysed, so a city is there at once.
+  const [intro, setIntro] = useState<{ repo: string; others: string[] } | null>(null);
+  useEffect(() => {
+    track('visit', undefined, true);
+    if (IS_EMBED || new URLSearchParams(window.location.search).get('repo')) return;
+    let alive = true;
+    fetch('/api/featured')
+      .then((r) => (r.ok ? (r.json() as Promise<Featured[]>) : []))
+      .then((list) => {
+        if (!alive || !list.length || autoComposed.current) return;
+        const first = list.find((f) => f.ready) ?? list[0];
+        autoComposed.current = true;
+        setIntro({ repo: first.repo, others: list.filter((f) => f !== first).map((f) => f.repo) });
+        onCompose(`https://github.com/${first.repo}`, false);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [onCompose]);
+
+  // Opened with ?pr=123 (the pull request bot's link): show that pull request once the city is ready.
+  const prOpened = useRef(false);
+  useEffect(() => {
+    const n = Number(new URLSearchParams(window.location.search).get('pr'));
+    if (!prOpened.current && n > 0 && phase === 'ready' && meta) {
+      prOpened.current = true;
+      void openPull(meta, n);
+    }
+  }, [phase, meta]);
 
   // The tab title names the open repository (useful with several tabs, and in browser history).
   useEffect(() => {
@@ -159,6 +213,8 @@ export default function App() {
   const onTour = useCallback(
     async (action: 'start' | 'pause' | 'resume' | 'exit') => {
       if (action === 'start') {
+        track('tour_start');
+        track('explore', undefined, true);
         await audioEngine.unlock();
         if (engineStore.get().mode !== 'composition') audioEngine.loadComposition(model, dna);
         else audioEngine.restartArrangement();
@@ -179,8 +235,9 @@ export default function App() {
   );
   // First visit: explain how to read the scene once the first repo is ready.
   useEffect(() => {
-    if (phase === 'ready' && model.files.size > 0 && !seenHowTo()) setHowto(true);
-  }, [phase, model.files.size]);
+    // The featured repo's welcome card already explains the basics, so it doesn't open on top of it.
+    if (phase === 'ready' && model.files.size > 0 && !seenHowTo() && !intro) setHowto(true);
+  }, [phase, model.files.size, intro]);
 
   const onTourInterrupt = useCallback(() => setTour((t) => (t === 'running' ? 'paused' : t)), []);
 
@@ -196,6 +253,8 @@ export default function App() {
   const onSelect = useCallback((id: string | null) => {
     setSelectedId(id);
     if (id) {
+      track('inspect');
+      track('explore', undefined, true);
       setTour((t) => (t === 'running' ? 'paused' : t));
       setSheet(null);
     }
@@ -350,112 +409,69 @@ export default function App() {
       {/* One FileInspector for both layouts (on phones the CSS turns it into a bottom sheet). */}
       {hasRepo && (
         <>
-          {!compact && <MetricsPanel dna={dna} meta={meta} />}
           <HoverTooltip model={model} />
           {selected && (
             <FileInspector file={selected} model={model} meta={meta} manifest={libraries.find((l) => l.fileId === selected.id)} onSelect={setSelectedId} onClose={() => setSelectedId(null)} />
           )}
+          <PullCard onSelect={onSelect} />
         </>
       )}
 
-      {hasRepo && !compact && (
-        <>
-          {!selected && <TourGuide tour={tour} onTour={onTour} model={model} mode={mode} />}
-          <div className="bottom">
-            <ViewControls
-              mode={mode}
-              overlay={overlay}
-              tour={tour}
-              canTour={phase === 'ready'}
-              onMode={setMode}
-              onOverlay={setOverlay}
-              onTour={onTour}
-              onHistory={onHistory}
-              onHowTo={() => setHowto(true)}
-            />
-            <PlaybackControls canPlay={hasRepo} model={model} />
-          </div>
-        </>
+      {intro && hasRepo && !selected && tour === 'off' && meta?.repoName.toLowerCase() === intro.repo.toLowerCase() && (
+        <FeaturedIntro
+          repo={intro.repo}
+          others={intro.others}
+          onOpen={(r) => {
+            setIntro(null);
+            onCompose(r.startsWith('http') ? r : `https://github.com/${r}`);
+          }}
+          onClose={() => setIntro(null)}
+        />
       )}
 
-      {hasRepo && compact && (
-        <>
-          {!selected && !sheet && <TourGuide compact tour={tour} onTour={onTour} model={model} mode={mode} />}
-          {selected ? null : sheet ? (
-            <div className="sheet panel" role="dialog" aria-label={`${sheet} controls`}>
-              <button className="btn btn--icon sheet__close" onClick={() => setSheet(null)} aria-label="Close">
-                <X size={18} />
-              </button>
-              {sheet === 'view' && (
-                <ViewControls
-                  embedded
-                  mode={mode}
-                  overlay={overlay}
-                  tour={tour}
-                  canTour={phase === 'ready'}
-                  onMode={setMode}
-                  onOverlay={setOverlay}
-                  onTour={onTour}
-                  onHistory={onHistory}
-                  onHowTo={() => setHowto(true)}
-                />
-              )}
-              {sheet === 'music' && <PlaybackControls embedded canPlay={hasRepo} model={model} />}
-              {sheet === 'dna' && <MetricsPanel embedded dna={dna} meta={meta} />}
-            </div>
-          ) : null}
-          <nav className="mobile-bar panel" aria-label="Controls">
-            <div className="mobile-bar__row">
-              <button
-                className="btn btn--round"
-                onClick={() => audioEngine.togglePlay()}
-                aria-label={playing ? 'Pause music' : 'Play music'}
-              >
-                {playing ? <Pause size={18} /> : <Play size={18} />}
-              </button>
-              <div className="now-playing">
-                <span className="now-playing__chord">{chord || '—'}</span>
-                <span className="now-playing__section">{sectionTitle || 'Idle'}</span>
-              </div>
-              {tour === 'off' ? (
-                <button className="btn btn--accent" disabled={phase !== 'ready'} onClick={() => onTour('start')}>
-                  <Route size={16} /> Tour
-                </button>
-              ) : (
-                <>
-                  <button className="btn" onClick={() => onTour(tour === 'running' ? 'pause' : 'resume')}>
-                    {tour === 'running' ? 'Pause tour' : 'Resume tour'}
-                  </button>
-                  <button className="btn btn--icon" onClick={() => onTour('exit')} aria-label="Exit tour">
-                    <X size={18} />
-                  </button>
-                </>
-              )}
-            </div>
-            <div className="segmented mobile-bar__tabs" role="tablist" aria-label="Panels">
-              {(
-                [
-                  ['view', 'View'],
-                  ['music', 'Music'],
-                  ['dna', 'Code DNA'],
-                ] as const
-              ).map(([id, label]) => (
-                <button
-                  key={id}
-                  role="tab"
-                  aria-selected={sheet === id}
-                  className={`segmented__item${sheet === id ? ' is-on' : ''}`}
-                  onClick={() => {
-                    setSelectedId(null);
-                    setSheet(sheet === id ? null : id);
-                  }}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          </nav>
-        </>
+      {hasRepo && !selected && !(compact && sheet) && <TourGuide compact={compact} tour={tour} onTour={onTour} model={model} mode={mode} />}
+      {hasRepo && !(compact && selected) && (
+        <Deck
+          model={model}
+          meta={meta}
+          dna={dna}
+          mode={mode}
+          overlay={overlay}
+          tour={tour}
+          canTour={phase === 'ready'}
+          analysing={phase === 'analysing' || phase === 'connecting'}
+          status={status}
+          progress={nodes.length ? analysed / nodes.length : null}
+          compact={compact}
+          drawer={sheet}
+          onDrawer={(d) => {
+            if (d) setSelectedId(null);
+            setSheet(d);
+          }}
+          onMode={(m) => {
+            track('explore', undefined, true);
+            setMode(m);
+          }}
+          onOverlay={setOverlay}
+          onTour={onTour}
+          onHistory={() => {
+            setSheet(null);
+            onHistory();
+          }}
+          onHowTo={() => {
+            setSheet(null);
+            setHowto(true);
+          }}
+          onLoadMore={() => {
+            setSheet(null);
+            composedFor.current = null;
+            loadMore();
+          }}
+          onSelect={(id) => {
+            setSheet(null);
+            onSelect(id);
+          }}
+        />
       )}
     </div>
   );

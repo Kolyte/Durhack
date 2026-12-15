@@ -144,8 +144,9 @@ Pro users can pick **🔒 Connect private repos** in the account menu. There are
 | Expire user authorization tokens | **Off** (Sonyx keeps the token only for the session; it doesn't refresh it) |
 | Request user authorization (OAuth) during installation | **Off** |
 | Setup URL | `https://<your-domain>/` with **Redirect on update** ticked |
-| Webhook | **Off** (not needed) |
-| Repository permissions | **Contents: Read-only** (Metadata: Read-only is added automatically). Nothing else. |
+| Webhook | **On** for the pull request bot: URL `https://<your-domain>/api/github/webhook`, and a secret (set it as `GITHUB_WEBHOOK_SECRET`). Off if you don't want the bot. |
+| Repository permissions | **Contents: Read-only** (Metadata: Read-only is added automatically). For the pull request bot also **Pull requests: Read and write** (to comment). |
+| Subscribe to events | **Pull request** (for the bot) |
 | Account permissions | **Email addresses: Read-only** (for the profile, optional) |
 | Where can this GitHub App be installed? | **Any account** |
 
@@ -199,6 +200,12 @@ GITHUB_APP_SLUG=...
    STRIPE_PRICE_ID=price_...
    STRIPE_WEBHOOK_SECRET=whsec_...
    STRIPE_PRICE_LABEL=£4.99/month
+   STRIPE_TEAM_PRICE_ID=price_...      # optional, Sonyx Team (per seat)
+   STRIPE_TEAM_PRICE_LABEL=£4 per seat / month
+   GITHUB_APP_ID=...                   # optional, the pull request bot
+   GITHUB_APP_PRIVATE_KEY="-----BEGIN RSA PRIVATE KEY-----\n...\n-----END RSA PRIVATE KEY-----"
+   GITHUB_WEBHOOK_SECRET=...
+   ADMIN_LOGINS=your-github-login      # may see /stats.html
    APP_BASE_URL=https://<your-domain>
    # Optional: shop currency (default gbp)
    SHOP_CURRENCY=gbp
@@ -366,6 +373,12 @@ One Docker image (Vite build bundled into the Spring Boot jar) behind Caddy, whi
    STRIPE_PRICE_ID=price_...
    STRIPE_WEBHOOK_SECRET=whsec_...
    STRIPE_PRICE_LABEL=£4.99/month
+   STRIPE_TEAM_PRICE_ID=price_...      # optional, Sonyx Team (per seat)
+   STRIPE_TEAM_PRICE_LABEL=£4 per seat / month
+   GITHUB_APP_ID=...                   # optional, the pull request bot
+   GITHUB_APP_PRIVATE_KEY="-----BEGIN RSA PRIVATE KEY-----\n...\n-----END RSA PRIVATE KEY-----"
+   GITHUB_WEBHOOK_SECRET=...
+   ADMIN_LOGINS=your-github-login      # may see /stats.html
    APP_BASE_URL=https://<ip-with-dashes>.nip.io
    ```
 
@@ -410,6 +423,28 @@ Code City's classic skyline is built from real architecture: brick walk-ups with
 The **Pagoda** style is a Chinese city: tiered pagodas (octagonal and gold-glazed for the most complex files), drum towers, courtyard halls, a green-roofed library for docs, a gatehouse for config, a round Temple of Heaven with blue roofs for tests and an imperial gate hall with a golden double roof for each module. Roofs are curved, with corners that sweep up. The lattice windows glow like lanterns, tinted by the overlay colour. The hall facade is drawn for Sonyx; the roof tiles and stone are CC0 textures from ambientCG (`frontend/public/textures/chinese`).
 
 Future City and Kingdom use [Kenney's Modular Buildings](https://kenney.nl/assets/modular-buildings) kit (CC0) for their square buildings, packed into `frontend/public/models/city-kit.glb` (about 75 KB) with its licence next to it.
+
+
+## First visits, sharing, insight and Pro
+
+**A first visit plays at once.** Without `?repo=`, the page opens on a famous repo the server keeps analysed (`FEATURED_REPOS`, comma-separated; default React, Next.js, VS Code, Linux, CPython, Rust, Deno and Go). They are analysed shortly after start-up and every six hours into an in-memory cache (`AnalysisCache`), which also keeps every public repo someone opened for twelve hours, so the next visitor gets the whole city in one go instead of waiting for GitHub. `GET /api/featured` lists them.
+
+**Sharing.** `/r/owner/name` links show a preview picture of the repo's actual city (drawn on the server with Java2D from the cached analysis), and the README badge `/badge/owner/name/city.svg` is a small card with the city and "Listen to this repo". A repo nobody has opened yet is analysed in the background the first time its picture is asked for (at most 30 an hour).
+
+**Insight** (free, from GitHub through the backend, cached):
+- Click a building: who wrote most of the file, when it last changed and why, and its code (`GET /api/insight/file`).
+- *Risky spots*: complexity × how often a file changed in the last year (`POST /api/insight/churn`), as a colour and a top-five list in the Repo drawer.
+- *Pull requests*: pick an open one (or open `/?repo=owner/name&pr=123`). Changed buildings light up, grow or shrink, new files rise as new buildings, and Before / After switches the city and its music so you can hear the difference (`GET /api/insight/pulls`, `/api/insight/pull`).
+
+**Big repos load in stages.** The first stage is the 48 largest source files (files over 400 KB, nearly always generated, are skipped; every GitHub request times out after 25 s). *Load more files* adds the next stage: up to 96 source files free, 480 with Pro.
+
+**Pro and Team.**
+- Clips in 1080p or 4K (the scene is rendered at 4K while recording) without the watermark, and the music on its own.
+- *This week's changes*: a time-lapse of the last seven days, recorded as a clip in one click (`/api/history` with `sinceDays`).
+- The pull request bot: with the GitHub App set up as above plus `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY` and `GITHUB_WEBHOOK_SECRET`, every pull request in a Pro user's or team's repos gets a comment with an animated clip of how it changes the city (`/og/pr/owner/name/123.gif`) and a link to hear it. Later pushes edit the same comment. Private repos get the summary and link only.
+- *Team*: a per-seat Stripe price (`STRIPE_TEAM_PRICE_ID`); the Checkout page lets people pick the number of seats, and the subscription's quantity becomes the seat count. The owner adds teammates by GitHub username and sets the organisation for the bot on `/pricing.html`. Every seat gets Pro, including private repos.
+
+**Usage numbers.** The app reports steps (opened, saw a city, pressed play, explored, shared, looked at pricing, started checkout, and which views and tools were used) to `POST /api/events`: a random id per browser tab and the step's name, no cookies, IP addresses or third parties. People listed in `ADMIN_LOGINS` see the funnel, actions and top repos on `/stats.html`.
 
 ## Ideas / next steps
 - Record/export the performance (Tone.Recorder → WAV)

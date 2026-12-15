@@ -48,6 +48,24 @@ public class StripeSdkGateway implements StripeGateway {
     }
 
     @Override
+    public String createTeamCheckoutSession(String customerId, String priceId, long seats, String successUrl, String cancelUrl,
+                                            String clientReferenceId) throws Exception {
+        SessionCreateParams params = SessionCreateParams.builder()
+                .setMode(SessionCreateParams.Mode.SUBSCRIPTION)
+                .setCustomer(customerId)
+                .addLineItem(SessionCreateParams.LineItem.builder().setPrice(priceId).setQuantity(seats)
+                        .setAdjustableQuantity(SessionCreateParams.LineItem.AdjustableQuantity.builder()
+                                .setEnabled(true).setMinimum(2L).setMaximum(100L).build())
+                        .build())
+                .setSuccessUrl(successUrl)
+                .setCancelUrl(cancelUrl)
+                .setClientReferenceId(clientReferenceId)
+                .setAllowPromotionCodes(true)
+                .build();
+        return client().v1().checkout().sessions().create(params).getUrl();
+    }
+
+    @Override
     public String createPaymentCheckout(String customerId, String productName, String description, long amount,
                                         String currency, String successUrl, String cancelUrl,
                                         java.util.Map<String, String> metadata) throws Exception {

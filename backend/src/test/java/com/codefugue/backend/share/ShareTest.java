@@ -51,8 +51,8 @@ class ShareTest {
     void previewImagesAre1200x630Pngs() throws Exception {
         RankingEntry e = new RankingEntry("facebook/react", 74.2, 60, 80, 70, 30, 90, 230000, 48, 1200, 3, Instant.now());
         for (byte[] png : new byte[][]{
-                OgImages.repoCard("facebook/react", e, 3),
-                OgImages.repoCard("someone/unknown", null, 0),
+                OgImages.repoCard("facebook/react", e, 3, null),
+                OgImages.repoCard("someone/unknown", null, 0, null),
                 OgImages.wrappedCard("octocat", "The Octocat", "Synthwave", "The Headliner", 87, 3100, 42)}) {
             BufferedImage img = ImageIO.read(new ByteArrayInputStream(png));
             assertEquals(1200, img.getWidth());

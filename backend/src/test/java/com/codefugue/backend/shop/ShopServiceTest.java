@@ -30,7 +30,7 @@ import static org.mockito.Mockito.when;
 class ShopServiceTest {
 
     private static final String SECRET = "whsec_shop";
-    private final BillingSettings settings = new BillingSettings("sk_test_x", "", SECRET, "", "", "gbp");
+    private final BillingSettings settings = new BillingSettings("sk_test_x", "", "", SECRET, "", "", "gbp");
     private final StripeGateway stripe = mock(StripeGateway.class);
     private final ShopRepository repo = mock(ShopRepository.class);
     private final UserRepository users = mock(UserRepository.class);
@@ -112,7 +112,7 @@ class ShopServiceTest {
 
     @Test
     void demoModeUnlocksEverythingWithoutKeys() {
-        ShopService demo = new ShopService(new BillingSettings("", "", "", "", "", ""), stripe, repo, users);
+        ShopService demo = new ShopService(new BillingSettings("", "", "", "", "", "", ""), stripe, repo, users);
         assertEquals(ShopCatalog.all().size(), demo.unlocked(USER).size());
         assertEquals(503, assertThrows(BillingException.class, () -> demo.checkoutUrl(USER, "skin.gold", "x")).status());
         when(repo.loadout(7)).thenReturn(Optional.empty());

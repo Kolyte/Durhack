@@ -15,8 +15,16 @@ import { toast } from './account';
 export const CLIP = {
   free: { long: 1280, seconds: 15, bitrate: 5_000_000 },
   pro: { long: 1920, seconds: 30, bitrate: 10_000_000 },
+  /** Pro: 4K. The scene is rendered at 4K while recording (see CodeSculpture's pixel ratio). */
+  pro4k: { long: 3840, seconds: 30, bitrate: 40_000_000 },
 } as const;
-export const recorderStore = createStore<{ state: 'idle' | 'recording' | 'saving'; elapsed: number; length: number }>({
+export const recorderStore = createStore<{
+  state: 'idle' | 'recording' | 'saving';
+  elapsed: number;
+  length: number;
+  /** While recording 4K: the long side the 3D canvas must be rendered at. */
+  renderLong?: number;
+}>({
   state: 'idle',
   elapsed: 0,
   length: 15,
@@ -44,9 +52,18 @@ export function stopRecording() {
   stopRequested = true;
 }
 
-export async function recordClip(repoName: string, pro: boolean) {
-  const plan = pro ? CLIP.pro : CLIP.free;
-  const seconds = plan.seconds;
+export interface ClipOptions {
+  /** Pro only. */
+  quality?: '4k';
+  /** Record for this long instead (e.g. the weekly clip's time-lapse); capped by the plan. */
+  seconds?: number;
+  /** File name suffix, e.g. "this-week". */
+  label?: string;
+}
+
+export async function recordClip(repoName: string, pro: boolean, options: ClipOptions = {}) {
+  const plan = pro ? (options.quality === '4k' ? CLIP.pro4k : CLIP.pro) : CLIP.free;
+  const seconds = Math.min(plan.seconds, options.seconds ?? plan.seconds);
   if (recorderStore.get().state !== 'idle') return;
   const gl = document.querySelector<HTMLCanvasElement>('.app canvas');
   if (!gl || !canRecord()) {
@@ -54,7 +71,9 @@ export async function recordClip(repoName: string, pro: boolean) {
     return;
   }
   stopRequested = false;
-  recorderStore.set({ state: 'recording', elapsed: 0, length: seconds });
+  recorderStore.set({ state: 'recording', elapsed: 0, length: seconds, renderLong: plan.long > 1920 ? plan.long : undefined });
+  // 4K: give the renderer two frames to resize its canvas before capturing.
+  if (plan.long > 1920) await new Promise((r) => setTimeout(r, 120));
 
   // Output size: the scene's aspect, capped on the long side (720p free, 1080p Pro).
   const scale = Math.min(1, plan.long / Math.max(gl.width, gl.height));
@@ -114,11 +133,56 @@ export async function recordClip(repoName: string, pro: boolean) {
     /* already disconnected */
   }
 
+  recorderStore.set({ renderLong: undefined });
   const blob = new Blob(chunks, { type: mime || 'video/webm' });
-  const file = `sonyx-${repoName.replace(/[^a-z0-9]+/gi, '-')}.${ext}`;
+  const file = `sonyx-${repoName.replace(/[^a-z0-9]+/gi, '-')}${options.label ? `-${options.label}` : ''}${options.quality === '4k' ? '-4k' : ''}.${ext}`;
   await deliver(blob, file, repoName);
   recorderStore.set({ state: 'idle', elapsed: 0 });
   if (!pro) setTimeout(() => toast('Pro clips are 1080p, up to 30 s, with no watermark'), 4500);
+}
+
+/** Pro: the music alone (no picture), for a podcast intro, a video edit or just listening. */
+export async function recordAudio(repoName: string, seconds = 60) {
+  if (recorderStore.get().state !== 'idle') return;
+  let dest: MediaStreamAudioDestinationNode;
+  try {
+    const raw = Tone.getContext().rawContext as AudioContext;
+    dest = raw.createMediaStreamDestination();
+    Tone.getDestination().connect(dest);
+  } catch {
+    toast("Your browser can't record the music.");
+    return;
+  }
+  const kinds = [
+    { mime: 'audio/webm;codecs=opus', ext: 'webm' },
+    { mime: 'audio/mp4', ext: 'm4a' },
+    { mime: 'audio/ogg;codecs=opus', ext: 'ogg' },
+  ];
+  const kind = kinds.find((k) => MediaRecorder.isTypeSupported(k.mime)) ?? { mime: '', ext: 'webm' };
+  const recorder = new MediaRecorder(dest.stream, { ...(kind.mime ? { mimeType: kind.mime } : {}), audioBitsPerSecond: 192_000 });
+  const chunks: Blob[] = [];
+  recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+  stopRequested = false;
+  recorderStore.set({ state: 'recording', elapsed: 0, length: seconds });
+  const started = performance.now();
+  const done = new Promise<void>((resolve) => (recorder.onstop = () => resolve()));
+  recorder.start(250);
+  const timer = setInterval(() => {
+    const elapsed = (performance.now() - started) / 1000;
+    recorderStore.set({ elapsed });
+    if ((elapsed >= seconds || stopRequested) && recorder.state === 'recording') recorder.stop();
+  }, 200);
+  await done;
+  clearInterval(timer);
+  recorderStore.set({ state: 'saving' });
+  try {
+    Tone.getDestination().disconnect(dest);
+  } catch {
+    /* already disconnected */
+  }
+  const blob = new Blob(chunks, { type: kind.mime || 'audio/webm' });
+  await deliver(blob, `sonyx-${repoName.replace(/[^a-z0-9]+/gi, '-')}-music.${kind.ext}`, repoName);
+  recorderStore.set({ state: 'idle', elapsed: 0 });
 }
 
 /** Share sheet on phones (straight to TikTok/Instagram/etc.), download elsewhere. */

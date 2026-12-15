@@ -26,6 +26,17 @@ public sealed interface ComposeEvent {
         }
     }
 
+    /**
+     * A later stage of a big repo ("load more"): more source files, fetched and scanned like the first ones.
+     *
+     * @param sampledCodeFiles source files shown in total after this stage
+     */
+    record MoreFiles(String type, List<FileNode> nodes, int sampledCodeFiles) implements ComposeEvent {
+        public MoreFiles(List<FileNode> nodes, int sampledCodeFiles) {
+            this("MORE_FILES", nodes, sampledCodeFiles);
+        }
+    }
+
     record NodeMetrics(String type, FileNode node) implements ComposeEvent {
         public NodeMetrics(FileNode node) {
             this("NODE_METRICS", node);

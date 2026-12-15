@@ -36,7 +36,7 @@ class SecurityRulesTest {
 
     /** No Stripe keys: accounts optional, Pro features open to everyone (the current behaviour). */
     @Nested
-    @SpringBootTest(properties = {"GITHUB_CLIENT_ID=test-client", "GITHUB_CLIENT_SECRET=test-secret", "GEMINI_API_KEY="})
+    @SpringBootTest(properties = {"GITHUB_CLIENT_ID=test-client", "GITHUB_CLIENT_SECRET=test-secret", "GEMINI_API_KEY=", "FEATURED_REPOS=none"})
     @AutoConfigureMockMvc
     class BillingDisabled {
         @Autowired MockMvc mvc;
@@ -122,7 +122,7 @@ class SecurityRulesTest {
 
     /** Stripe configured: Gemini needs Pro. */
     @Nested
-    @SpringBootTest(properties = {"GITHUB_CLIENT_ID=test-client", "GITHUB_CLIENT_SECRET=test-secret", "GEMINI_API_KEY=",
+    @SpringBootTest(properties = {"GITHUB_CLIENT_ID=test-client", "GITHUB_CLIENT_SECRET=test-secret", "GEMINI_API_KEY=", "FEATURED_REPOS=none",
             "STRIPE_SECRET_KEY=sk_test_x", "STRIPE_PRICE_ID=price_1", "STRIPE_WEBHOOK_SECRET=whsec_x", "STRIPE_PRICE_LABEL=£4 / month"})
     @AutoConfigureMockMvc
     class BillingEnabled {

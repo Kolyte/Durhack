@@ -14,6 +14,7 @@ import java.awt.geom.Path2D;
 import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -32,46 +33,80 @@ final class OgImages {
     private OgImages() {
     }
 
-    static byte[] repoCard(String repo, RankingEntry entry, int rank) throws Exception {
+    private static final Color SIGNAL = new Color(0xf5c518);
+    private static final Color NIGHT = new Color(0x0c0d14);
+
+    /**
+     * The repo card: the name and score on the left and, when the repo has been analysed, a picture of its
+     * Code City on the right (else the Code DNA radar, or an equalizer for a repo nobody opened yet).
+     */
+    static byte[] repoCard(String repo, RankingEntry entry, int rank, List<CityPicture.Face> city) throws Exception {
         BufferedImage img = new BufferedImage(W, H, BufferedImage.TYPE_INT_RGB);
-        Graphics2D g = canvas(img);
+        Graphics2D g = img.createGraphics();
+        hints(g);
+        g.setColor(NIGHT);
+        g.fillRect(0, 0, W, H);
+        glow(g, 860, 380, 520, new Color(109, 124, 255, 45));
 
-        g.setColor(TEAL);
-        g.setFont(font(Font.BOLD, 30));
-        g.drawString("◈ SONYX", 70, 95);
-        g.setColor(MUTED);
-        g.setFont(font(Font.PLAIN, 28));
-        g.drawString("Hear this codebase as music", 70, 140);
-
-        g.setColor(Color.WHITE);
-        g.setFont(fit(g, repo, Font.BOLD, 74, 640));
-        g.drawString(repo, 70, 250);
-
-        if (entry != null) {
-            g.setColor(new Color(0xfbcfe8));
-            g.setFont(font(Font.BOLD, 30));
-            g.drawString("CODE DNA SCORE", 70, 340);
-            g.setColor(Color.WHITE);
-            g.setFont(font(Font.BOLD, 120));
-            g.drawString(String.format(Locale.ROOT, "%.1f", entry.score()), 62, 460);
-            g.setColor(MUTED);
-            g.setFont(font(Font.PLAIN, 30));
-            String sub = (rank > 0 ? "#" + rank + " on the leaderboard · " : "") + compact(entry.stars()) + " ★";
-            g.drawString(sub, 70, 515);
-            radar(g, 930, 330, 190, new double[]{entry.complexity(), entry.connectivity(), entry.modularity(),
+        if (city != null) {
+            for (CityPicture.Face f : city) {
+                Path2D p = new Path2D.Double();
+                for (int i = 0; i < f.xs().length; i++) {
+                    if (i == 0) p.moveTo(f.xs()[i] + 480, f.ys()[i] + 70);
+                    else p.lineTo(f.xs()[i] + 480, f.ys()[i] + 70);
+                }
+                p.closePath();
+                g.setColor(f.color());
+                g.fill(p);
+            }
+        } else if (entry != null) {
+            radar(g, 900, 320, 180, new double[]{entry.complexity(), entry.connectivity(), entry.modularity(),
                     entry.concurrency(), entry.size()});
         } else {
-            g.setColor(Color.WHITE);
-            g.setFont(font(Font.BOLD, 54));
-            g.drawString("▶ Press play", 70, 380);
-            g.setColor(MUTED);
-            g.setFont(font(Font.PLAIN, 30));
-            g.drawString("Directories become instruments,", 70, 440);
-            g.drawString("imports become melodies.", 70, 482);
-            equalizer(g, 760, 520, 360, 240);
+            equalizer(g, 640, 500, 480, 300);
         }
-        footer(g);
+
+        g.setColor(Color.WHITE);
+        g.setFont(font(Font.BOLD, 34));
+        g.drawString("Sonyx", 64, 92);
+        g.setColor(MUTED);
+        g.setFont(font(Font.PLAIN, 26));
+        g.drawString("Listen to this codebase", 64, 132);
+
+        g.setColor(Color.WHITE);
+        g.setFont(fit(g, repo, Font.BOLD, 64, 440));
+        g.drawString(repo, 64, 250);
+        if (entry != null) {
+            g.setColor(SIGNAL);
+            g.setFont(font(Font.BOLD, 96));
+            g.drawString(String.format(Locale.ROOT, "%.1f", entry.score()), 58, 370);
+            g.setColor(MUTED);
+            g.setFont(font(Font.PLAIN, 26));
+            g.drawString("Code DNA score" + (rank > 0 ? ", #" + rank + " on the leaderboard" : ""), 64, 412);
+        }
+        // The play key, as in the app.
+        g.setColor(SIGNAL);
+        g.fillOval(64, 470, 88, 88);
+        g.setColor(new Color(0x2b2a28));
+        Path2D tri = new Path2D.Double();
+        tri.moveTo(98, 494);
+        tri.lineTo(98, 534);
+        tri.lineTo(130, 514);
+        tri.closePath();
+        g.fill(tri);
+        g.setColor(Color.WHITE);
+        g.setFont(font(Font.BOLD, 30));
+        g.drawString("Press play", 176, 506);
+        g.setColor(MUTED);
+        g.setFont(font(Font.PLAIN, 24));
+        g.drawString("Every folder plays its own instrument", 176, 542);
         return png(img);
+    }
+
+    private static void hints(Graphics2D g) {
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
     }
 
     static byte[] wrappedCard(String login, String name, String genre, String persona, int score, long stars, int repos) throws Exception {
