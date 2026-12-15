@@ -11,6 +11,37 @@ export type VoiceId =
   | 'flute'
   | 'chip'
   | 'bell';
+/** Synth voices' names, in words people know. */
+const SYNTH_NAMES: Record<VoiceId, string> = {
+  glass: 'glass bells',
+  pluck: 'plucked synth',
+  keys: 'electric piano',
+  mallet: 'marimba synth',
+  bright: 'bright synth',
+  supersaw: 'synth lead',
+  kalimba: 'kalimba',
+  organ: 'organ',
+  flute: 'flute',
+  chip: 'retro chip synth',
+  bell: 'soft bells',
+};
+
+/** The calmer presets swap these voices for recorded instruments (see instruments.ts). */
+export const ACOUSTIC_PRESETS: readonly PresetId[] = ['ambient', 'lofi', 'cinematic'];
+export const SAMPLED_NAMES: Partial<Record<VoiceId, string>> = {
+  keys: 'piano',
+  glass: 'harp',
+  mallet: 'xylophone',
+  flute: 'flute',
+  organ: 'harmonium',
+  pluck: 'nylon guitar',
+};
+
+/** What you hear for a voice in a preset: the recorded instrument, or the synth. */
+export function voiceName(preset: PresetId, voice: VoiceId): string {
+  return (ACOUSTIC_PRESETS.includes(preset) && SAMPLED_NAMES[voice]) || SYNTH_NAMES[voice];
+}
+
 export type LayerId = 'pad' | 'lead' | 'arp' | 'bass' | 'drums';
 
 export const LAYERS: LayerId[] = ['pad', 'lead', 'arp', 'bass', 'drums'];

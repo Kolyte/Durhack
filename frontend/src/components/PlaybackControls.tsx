@@ -1,6 +1,8 @@
 import { Pause, Play } from 'lucide-react';
 import { audioEngine, engineStore } from '../audio/AudioEngine';
-import { LAYERS, PRESETS, type LayerId, type PresetId } from '../audio/presets';
+import { voiceForGroup } from '../audio/composer';
+import { LAYERS, PRESETS, voiceName, type LayerId, type PresetId } from '../audio/presets';
+import type { RepoModel } from '../model/repoModel';
 import { useStore } from '../state/store';
 
 const LAYER_LABELS: Record<LayerId, string> = { pad: 'Pad', lead: 'Lead', arp: 'Arp', bass: 'Bass', drums: 'Drums' };
@@ -32,7 +34,7 @@ function Slider({
   );
 }
 
-export function PlaybackControls({ canPlay, embedded = false }: { canPlay: boolean; embedded?: boolean }) {
+export function PlaybackControls({ canPlay, embedded = false, model }: { canPlay: boolean; embedded?: boolean; model?: RepoModel }) {
   const s = useStore(engineStore);
   const section = s.sections[s.sectionIndex];
 
@@ -100,6 +102,20 @@ export function PlaybackControls({ canPlay, embedded = false }: { canPlay: boole
           })}
         </div>
       </div>
+      {model && model.groups.length > 0 && (
+        // Who plays what: each folder has its own instrument (it rotates on each loop of the tour).
+        <div className="dock__row dock__row--voices">
+          <span className="dock__label">Folders</span>
+          <div className="chips">
+            {model.groups.slice(0, 8).map((g) => (
+              <span key={g.key} className={`voice-chip${section?.groupKey === g.key ? ' is-on' : ''}`} title={`${g.label} plays on ${voiceName(s.preset, voiceForGroup(PRESETS[s.preset], g.index, s.variant, s.rotation))}`}>
+                <span className="voice-chip__folder">{g.label}</span>
+                <span className="voice-chip__voice">{voiceName(s.preset, voiceForGroup(PRESETS[s.preset], g.index, s.variant, s.rotation))}</span>
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
     </section>
   );
 }

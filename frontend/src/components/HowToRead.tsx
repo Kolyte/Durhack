@@ -1,27 +1,12 @@
 import { Keyboard, Route, X } from 'lucide-react';
 import { useEffect } from 'react';
+import { markSeen } from '../state/howto';
 import type { ViewMode } from '../types';
 
 /**
  * "How to read this": a one-card legend for the current view, with tiny drawings. Opens by itself
  * the first time someone opens a repo, and from the "?" button any time after.
  */
-
-const SEEN_KEY = 'sonyx.howto.v1';
-export function seenHowTo(): boolean {
-  try {
-    return localStorage.getItem(SEEN_KEY) === '1';
-  } catch {
-    return true;
-  }
-}
-function markSeen() {
-  try {
-    localStorage.setItem(SEEN_KEY, '1');
-  } catch {
-    /* private mode: show it again next time, no harm */
-  }
-}
 
 const stroke = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
 

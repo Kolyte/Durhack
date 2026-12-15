@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import * as Tone from 'tone';
 import { audioEngine, engineStore } from '../audio/AudioEngine';
 import { voiceForGroup } from '../audio/composer';
-import { PRESETS } from '../audio/presets';
+import { PRESETS, voiceName } from '../audio/presets';
 import { sectionCaption, type Caption } from '../model/narration';
 import type { RepoModel } from '../model/repoModel';
 import { useStore } from '../state/store';
@@ -65,8 +65,8 @@ export function TourGuide({
     if (!section) return null;
     const preset = PRESETS[s.preset];
     const group = section.groupKey ? model.groupIndex.get(section.groupKey) : undefined;
-    const voice = group ? voiceForGroup(preset, group.index, s.variant, s.rotation) : undefined;
-    return sectionCaption(section, model, mode, voice);
+    const instrument = group ? voiceName(s.preset, voiceForGroup(preset, group.index, s.variant, s.rotation)) : undefined;
+    return sectionCaption(section, model, mode, instrument);
   }, [section, model, mode, s.preset, s.variant, s.rotation]);
 
   // Read each new stop aloud (when switched on and the tour is moving).

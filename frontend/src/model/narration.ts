@@ -3,26 +3,11 @@
  * Pure functions (no DOM, no Tone.js), so they're unit tested.
  */
 import { complexityLevel, type Section } from '../audio/composer';
-import type { VoiceId } from '../audio/presets';
+
 import { purposeOf } from './explain';
 import type { FileInfo, RepoModel } from './repoModel';
 
 export type ViewMode = 'city' | 'galaxy' | 'tree';
-
-/** What each lead instrument is called, in words people know. */
-export const VOICE_NAMES: Record<VoiceId, string> = {
-  glass: 'glass bells',
-  pluck: 'plucked strings',
-  keys: 'electric piano',
-  mallet: 'marimba',
-  bright: 'bright synth',
-  supersaw: 'synth lead',
-  kalimba: 'kalimba',
-  organ: 'organ',
-  flute: 'flute',
-  chip: 'retro chip synth',
-  bell: 'soft bells',
-};
 
 /** How each view draws a file, a folder and a link, for captions. */
 const NOUNS: Record<ViewMode, { file: string; files: string; folder: string; big: string; link: string }> = {
@@ -47,7 +32,8 @@ export interface Caption {
 }
 
 /** The caption for one tour stop. */
-export function sectionCaption(section: Pick<Section, 'kind' | 'groupKey' | 'title'>, model: RepoModel, mode: ViewMode, voice?: VoiceId): Caption {
+/** `instrument` is what the folder plays on, in words (e.g. "piano"). */
+export function sectionCaption(section: Pick<Section, 'kind' | 'groupKey' | 'title'>, model: RepoModel, mode: ViewMode, instrument?: string): Caption {
   const n = NOUNS[mode];
   const files = [...model.files.values()];
   if (section.kind === 'overview') {
@@ -90,7 +76,7 @@ export function sectionCaption(section: Pick<Section, 'kind' | 'groupKey' | 'tit
   if (hardest && hardest !== biggest && complexityLevel(hardest.complexity) >= 0.5) facts.push(`the most complex is ${name(hardest)}`);
   body.push(`${facts.join('; ')}.`);
   if (friend) body.push(`It works most closely with ${model.groupIndex.get(friend[0])?.label ?? friend[0]}.`);
-  if (voice && VOICE_NAMES[voice]) body.push(`You're hearing it on ${VOICE_NAMES[voice]}.`);
+  if (instrument) body.push(`You're hearing it on ${instrument}.`);
   return { headline: group.label, body };
 }
 

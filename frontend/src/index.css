@@ -2198,3 +2198,32 @@ kbd { font: 11px var(--mono); padding: 1px 6px; border: 1px solid var(--border-s
     display: none;
   }
 }
+
+/* Music panel: which instrument each folder plays on */
+.dock__row--voices .chips {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.voice-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  font-size: 12px;
+  white-space: nowrap;
+  transition: border-color 0.3s, background 0.3s;
+}
+.voice-chip__folder {
+  color: var(--muted);
+}
+.voice-chip__voice {
+  color: var(--text);
+  font-weight: 600;
+}
+.voice-chip.is-on {
+  border-color: var(--accent);
+  background: rgba(45, 212, 191, 0.1);
+}

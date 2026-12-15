@@ -27,7 +27,8 @@ import { RecordingIndicator } from './components/RecordButton';
 import { initShop, openShop, shopStore } from './state/shop';
 import { initAccount } from './state/account';
 import { TourGuide } from './components/TourGuide';
-import { HowToRead, seenHowTo } from './components/HowToRead';
+import { HowToRead } from './components/HowToRead';
+import { seenHowTo } from './state/howto';
 import { NowPlayingCaption, NowPlayingTag } from './components/NowPlaying';
 import { ViewControls } from './components/ViewControls';
 import { computeCodeDna } from './model/codeDna';
@@ -369,7 +370,7 @@ export default function App() {
               onHistory={onHistory}
               onHowTo={() => setHowto(true)}
             />
-            <PlaybackControls canPlay={hasRepo} />
+            <PlaybackControls canPlay={hasRepo} model={model} />
           </div>
         </>
       )}
@@ -396,7 +397,7 @@ export default function App() {
                   onHowTo={() => setHowto(true)}
                 />
               )}
-              {sheet === 'music' && <PlaybackControls embedded canPlay={hasRepo} />}
+              {sheet === 'music' && <PlaybackControls embedded canPlay={hasRepo} model={model} />}
               {sheet === 'dna' && <MetricsPanel embedded dna={dna} meta={meta} />}
             </div>
           ) : null}

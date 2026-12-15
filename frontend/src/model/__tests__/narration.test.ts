@@ -39,9 +39,9 @@ describe('narration', () => {
   it('names the biggest file, the instrument and a neighbouring folder at a folder stop', () => {
     const dir = buildSections(model).find((s) => s.kind === 'directory' && s.groupKey && model.groupIndex.get(s.groupKey)?.files.includes('lib/app.js'));
     expect(dir).toBeDefined();
-    const c = sectionCaption(dir!, model, 'city', 'mallet');
+    const c = sectionCaption(dir!, model, 'city', 'xylophone');
     expect(c.body.join(' ')).toContain('app.js');
-    expect(c.body.join(' ')).toContain('marimba');
+    expect(c.body.join(' ')).toContain('xylophone');
   });
 
   it('says what you hear for a note', () => {

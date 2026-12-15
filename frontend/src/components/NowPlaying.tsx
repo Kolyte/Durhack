@@ -40,7 +40,10 @@ export function NowPlayingTag({ model }: { model: RepoModel }) {
   const playing = useStoreSelector(engineStore, (s) => s.playing);
   const { fileId } = useHeldFile();
   const file = fileId ? model.files.get(fileId) : undefined;
-  tagFile = playing && file ? file.id : null;
+  const target = playing && file ? file.id : null;
+  useEffect(() => {
+    tagFile = target;
+  }, [target]);
   return (
     <div className="hub-labels" aria-hidden>
       <div
