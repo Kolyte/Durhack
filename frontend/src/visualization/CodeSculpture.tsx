@@ -25,6 +25,7 @@ import type { CityPlan, Layout } from './layouts';
 import { metricValue, PALETTE, rampColor, ROLE_TINT } from './palette';
 import { DependencyCable } from './shapes/DependencyCable';
 import { DirectoryHub } from './shapes/DirectoryHub';
+import { setFacadeAnisotropy } from './shapes/realistic';
 import { FileShape } from './shapes/FileShape';
 import { TreeBranches } from './shapes/TreeBranches';
 
@@ -188,6 +189,7 @@ export function CodeSculpture({ model, layout, mode, overlay, selectedId, active
         if (import.meta.env.DEV) Object.assign(window, { __sonyxGl: gl, __sonyxScene: scene });
         // Sharp building windows at grazing angles (the usual phone viewing angle).
         getWindowTexture().anisotropy = Math.min(8, gl.capabilities.getMaxAnisotropy());
+        setFacadeAnisotropy(Math.min(8, gl.capabilities.getMaxAnisotropy()));
       }}
       onPointerMissed={() => onSelect(null)}
       style={{ background: bg }}

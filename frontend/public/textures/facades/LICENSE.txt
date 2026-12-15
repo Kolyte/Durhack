@@ -1,0 +1,3 @@
+Facade textures from ambientCG (https://ambientcg.com), licensed CC0 1.0 Universal (public domain).
+brick: Facade018A, office: Facade020A, stone: Facade019A, glass: Facade024A.
+Resized to 512 px; the *-windows.png masks were made from them for Sonyx.

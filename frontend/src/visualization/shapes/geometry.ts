@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { StyleId } from '../../cosmetics/catalog';
 import { styledCity } from './styles';
 import { kenneyCity, type CityKit } from './kenney';
+import { realisticCity, type FacadeId } from './realistic';
 import type { FileInfo } from '../../model/repoModel';
 import type { ViewMode } from '../../types';
 
@@ -227,9 +228,10 @@ export interface Part {
   /**
    * "body" is the main (windowed in City) material, "accent" a solid glow for crowns, rings, roofs,
    * "glow" a soft additive halo (planet atmospheres, fireflies of light around blossoms),
-   * "facade" a textured piece of the Code City model kit (see kenney.ts).
+   * "facade" a textured piece of the Code City model kit (see kenney.ts),
+   * "real" a photographed facade and "roof" plain concrete (realistic buildings, see realistic.ts).
    */
-  mat: 'body' | 'accent' | 'glow' | 'facade';
+  mat: 'body' | 'accent' | 'glow' | 'facade' | 'real' | 'roof';
   /** The geometry is shared (a model-kit piece): it is copied when merged, never disposed. */
   shared?: boolean;
   position?: [number, number, number];
@@ -243,6 +245,10 @@ export interface ShapeRecipe {
   parts: Part[];
   /** Where cables attach, relative to the file's base position. */
   anchorY: number;
+  /** Realistic buildings: which photographed facade the "real" parts use. */
+  facade?: FacadeId;
+  /** Height of one floor, for the construction animation (default: kit floors). */
+  floorH?: number;
 }
 
 /** Optional per-file traits that pick the City building style. */
@@ -277,7 +283,8 @@ export function shapeFor(
   if (mode === 'city') {
     return (
       styledCity(style, kind, h, footprint, traits, kit) ??
-      (kit ? kenneyCity(kit, kind, h, footprint, traits) : null) ??
+      // The classic skyline is realistic; the shop's styles use the model kit for tests, docs and config.
+      (style === 'style.classic' ? realisticCity(kind, h, footprint, traits) : kit ? kenneyCity(kit, kind, h, footprint, traits) : null) ??
       cityShape(kind, h, footprint, traits)
     );
   }
@@ -599,5 +606,5 @@ export function mergeStatic(recipe: ShapeRecipe): ShapeRecipe {
   recipe.parts.forEach((p) => {
     if (!p.spin && p.mat !== 'glow' && !p.shared) p.geometry.dispose();
   });
-  return { anchorY: recipe.anchorY, parts: [...merged, ...kept] };
+  return { anchorY: recipe.anchorY, facade: recipe.facade, floorH: recipe.floorH, parts: [...merged, ...kept] };
 }

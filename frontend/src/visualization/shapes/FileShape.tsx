@@ -13,6 +13,7 @@ import { noRaycast } from '../worlds/random';
 import type { SkinDef, StyleId } from '../../cosmetics/catalog';
 import { windowTexture } from '../../cosmetics/windows';
 import { createFacadeMaterial, useCityKit } from './kenney';
+import { applyFacade, createRealMaterial } from './realistic';
 
 interface Props {
   file: FileInfo;
@@ -33,6 +34,8 @@ interface Props {
 const DARK = new THREE.Color('#0b1226');
 /** Clipping-plane height that cuts nothing. */
 const NO_CLIP = 1e6;
+/** Warm interior light of realistic windows (mixed with the overlay colour). */
+const WARM = new THREE.Color('#ffd08a');
 /** Height of one floor of a kit building, per unit of footprint (kit floors are 0.63 × half the width). */
 const BUILD_FLOOR = 0.315;
 /** At most how much brighter than the plain walls the kit's palette is shown, so its detail reads at night. */
@@ -91,10 +94,16 @@ export const FileShape = memo(function FileShape({ file, layout, mode, color, me
       glow: createGlowMaterial(),
       // Model-kit buildings: the kit's palette for walls and frames, the glass glows like the windows above.
       facade: createFacadeMaterial(seedOf(file.id), clip),
+      // Realistic buildings: photographed facade (its textures follow the recipe) and concrete roofs.
+      real: createRealMaterial(seedOf(file.id), clip),
+      roof: new THREE.MeshStandardMaterial({ color: '#59606e', roughness: 0.9, metalness: 0.05, clippingPlanes: [clip] }),
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- created once per file (the seed only picks lit windows)
     [],
   );
+  useEffect(() => {
+    if (recipe.facade) applyFacade(materials.real, recipe.facade);
+  }, [recipe, materials]);
   useEffect(() => {
     if (!kit) return;
     materials.facade.map = kit.map;
@@ -116,6 +125,8 @@ export const FileShape = memo(function FileShape({ file, layout, mode, color, me
       materials.accent.dispose();
       materials.glow.dispose();
       materials.facade.dispose();
+      materials.real.dispose();
+      materials.roof.dispose();
     };
   }, [materials]);
 
@@ -166,7 +177,7 @@ export const FileShape = memo(function FileShape({ file, layout, mode, color, me
       built.current = Math.min(top, built.current + delta * Math.max(1.2, top / 1.5));
       building = built.current < top;
     } else if (!city || historyState.active) built.current = top;
-    const floor = BUILD_FLOOR * footprint;
+    const floor = recipe.floorH ?? BUILD_FLOOR * footprint;
     clip.constant = building ? pos.current.y + (Math.floor(built.current / floor) * floor + 0.002) * inner.current.scale.y : NO_CLIP;
     for (const sp of spinners.current) sp.rotation.z += delta * (0.3 + file.concurrency * 0.08);
 
@@ -175,7 +186,7 @@ export const FileShape = memo(function FileShape({ file, layout, mode, color, me
     const baseGlow = (0.12 + metric * 0.55) * softness * (file.analyzed ? 1 : 0.35);
     const extra = (emphasis === 'selected' ? 0.9 : emphasis === 'related' ? 0.4 : 0) + (hovered ? 0.3 : 0);
     const glow = (dim ? baseGlow * 0.15 : baseGlow) + pulse * 1.6 + extra;
-    const { body, accent, glow: halo, facade } = matRef.current;
+    const { body, accent, glow: halo, facade, real } = matRef.current;
 
     // City façades: dark walls, windows lit in the metric colour (they flash when the note plays).
     // Elsewhere: a darker body with an emissive glow.
@@ -194,6 +205,16 @@ export const FileShape = memo(function FileShape({ file, layout, mode, color, me
     const fu = facade.userData.uniforms;
     fu.uLit.value = dim ? 0.25 : 0.35 + metric * 0.55 + extra * 0.2;
     fu.uFlash.value = Math.min(1, pulse * 1.5 + (building ? 0.6 : 0));
+    // Realistic facades: true colours (a pale skin wall tints them slightly), warm lit windows
+    // tinted by the overlay colour.
+    real.color.setRGB(1, 1, 1);
+    if (wall) real.color.lerp(wall, 0.25);
+    if (dim) real.color.multiplyScalar(0.35);
+    real.emissive.copy(WARM).lerp(color, 0.55);
+    real.emissiveIntensity = dim ? 0.15 : (0.55 + glow * 0.9) * skin.glow;
+    const ru = real.userData.uniforms;
+    ru.uLit.value = dim ? 0.15 : 0.2 + metric * 0.45 + extra * 0.2;
+    ru.uFlash.value = fu.uFlash.value;
     accent.color.copy(color).lerp(DARK, dim ? 0.8 : 0.2);
     accent.emissive.copy(color);
     accent.emissiveIntensity = dim ? 0.1 : glow * 1.2 + 0.25;
