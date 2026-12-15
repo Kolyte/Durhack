@@ -133,12 +133,31 @@ How it fits together:
 
 ### Private repositories (Pro)
 
-Pro users can pick **🔒 Connect private repos** in the account menu:
-- This re-runs GitHub sign-in with the extra `repo` scope, through `/oauth2/authorization/github?private=1`. Normal sign-in only asks for the public profile. GitHub OAuth apps have no read-only scope for private repos, so the consent screen says read and write. Sonyx only reads.
+Pro users can pick **🔒 Connect private repos** in the account menu. There are two ways to set this up:
+
+**Recommended: a GitHub App (read-only, users choose the repos).** Set `GITHUB_APP_SLUG` and use the GitHub App's client ID and secret as `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET`. "Connect private repos" then opens the App's install page, where people pick *All repositories* or *Only select repositories*. GitHub shows read-only access, and Sonyx can read only those repos. The account menu gets **Choose private repos** to change the list or uninstall. One-time setup on GitHub → Settings → Developer settings → **GitHub Apps** → New GitHub App:
+
+| Setting | Value |
+| --- | --- |
+| Homepage URL | `https://<your-domain>` |
+| Callback URL | `https://<your-domain>/login/oauth2/code/github` |
+| Expire user authorization tokens | **Off** (Sonyx keeps the token only for the session; it doesn't refresh it) |
+| Request user authorization (OAuth) during installation | **Off** |
+| Setup URL | `https://<your-domain>/` with **Redirect on update** ticked |
+| Webhook | **Off** (not needed) |
+| Repository permissions | **Contents: Read-only** (Metadata: Read-only is added automatically). Nothing else. |
+| Account permissions | **Email addresses: Read-only** (for the profile, optional) |
+| Where can this GitHub App be installed? | **Any account** |
+
+Then generate a client secret on the App's page, and set `GITHUB_CLIENT_ID` (the App's *Client ID*, not its App ID), `GITHUB_CLIENT_SECRET` and `GITHUB_APP_SLUG` (the last part of `https://github.com/apps/<slug>`). For local development, make a second App with `http://localhost:5173` URLs.
+
+**Fallback: the OAuth app only.** Without `GITHUB_APP_SLUG`, "Connect private repos" re-runs GitHub sign-in with the extra `repo` scope, through `/oauth2/authorization/github?private=1`. Normal sign-in only asks for the public profile. GitHub OAuth apps have no read-only scope for private repos, so the consent screen says read and write on every repo. Sonyx only reads.
+
+Either way:
 - The token is kept in the user's HTTP session, and never in the database or logs. Signing out, a restart or **Disconnect** forgets it, and users can also revoke it on GitHub (Settings → Applications).
 - The token is only used for that user's own analyses and Gemini explanations.
 - Private repos are never sent to the leaderboard. Share links, badges, embeds and battles are hidden for them, and their Gemini answers are never cached for other users.
-- No extra setup is needed: the same OAuth app and callback URL work.
+- With the OAuth-app fallback no extra setup is needed: the same OAuth app and callback URL work.
 
 ### 1. GitHub OAuth app
 
@@ -154,6 +173,8 @@ Put the client ID and a generated client secret in `backend/.env` (local) or `/o
 ```
 GITHUB_CLIENT_ID=...
 GITHUB_CLIENT_SECRET=...
+# Optional: private repos through the Sonyx GitHub App (see "Private repositories")
+GITHUB_APP_SLUG=...
 ```
 
 ### 2. Stripe
@@ -340,6 +361,7 @@ One Docker image (Vite build bundled into the Spring Boot jar) behind Caddy, whi
    # Optional: accounts and payments, see "Accounts and Sonyx Pro"
    GITHUB_CLIENT_ID=...
    GITHUB_CLIENT_SECRET=...
+   GITHUB_APP_SLUG=...   # optional, private repos via the GitHub App
    STRIPE_SECRET_KEY=sk_live_...
    STRIPE_PRICE_ID=price_...
    STRIPE_WEBHOOK_SECRET=whsec_...

@@ -59,9 +59,17 @@ export function AccountMenu({ compact = false }: { compact?: boolean }) {
           )}
           <div className="account__items">
             {me.privateRepos ? (
-              <button role="menuitem" className="btn btn--quiet account__item" onClick={() => (setOpen(false), void disconnectPrivateRepos())}>
-                <Unlock size={16} /> Disconnect private repos
-              </button>
+              <>
+                {me.privateReposMode === 'app' && me.privateManageUrl && (
+                  // GitHub App: pick which repositories Sonyx may read (or uninstall it) on GitHub.
+                  <a role="menuitem" className="btn btn--quiet account__item" href={me.privateManageUrl}>
+                    <Lock size={16} /> Choose private repos
+                  </a>
+                )}
+                <button role="menuitem" className="btn btn--quiet account__item" onClick={() => (setOpen(false), void disconnectPrivateRepos())}>
+                  <Unlock size={16} /> Disconnect private repos
+                </button>
+              </>
             ) : (
               <button role="menuitem" className="btn btn--quiet account__item" onClick={() => (setOpen(false), me.canUsePro ? connectPrivateRepos() : openPricing())}>
                 <Lock size={16} /> Connect private repos

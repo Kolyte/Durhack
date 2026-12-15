@@ -18,6 +18,12 @@ export interface Me {
   hasBillingAccount?: boolean;
   /** Private repositories connected (GitHub "repo" scope, kept in the session only). */
   privateRepos?: boolean;
+  /** "app": private repos come from the Sonyx GitHub App (read-only, repos the person picks). */
+  privateReposMode?: 'app' | 'oauth';
+  /** Where "Connect private repos" goes (the App's install page, or GitHub sign-in with the repo scope). */
+  privateConnectUrl?: string;
+  /** Where to change which repos Sonyx may read, or remove its access, on GitHub. */
+  privateManageUrl?: string;
 }
 
 const SIGNED_OUT: Me = { signInAvailable: false, billingEnabled: false, priceLabel: '', canUsePro: true, signedIn: false };
@@ -64,13 +70,17 @@ export function connectPrivateRepos() {
   } catch {
     /* ignore */
   }
-  window.location.href = '/oauth2/authorization/github?private=1';
+  window.location.href = accountStore.get().me.privateConnectUrl ?? '/oauth2/authorization/github?private=1';
 }
 
 export async function disconnectPrivateRepos() {
   await apiFetch('/api/github/private/disconnect', { method: 'POST' }).catch(() => undefined);
   await loadMe();
-  toast('Private repos disconnected. You can also revoke access on GitHub: Settings → Applications.');
+  toast(
+    accountStore.get().me.privateReposMode === 'app'
+      ? 'Private repos disconnected for this session. To remove Sonyx from your repos, use "Choose private repos" and uninstall it on GitHub.'
+      : 'Private repos disconnected. You can also revoke access on GitHub: Settings → Applications.',
+  );
 }
 
 export async function signOut() {
