@@ -409,6 +409,8 @@ Code City's classic skyline is built from real architecture: brick walk-ups with
 
 The **Pagoda** style is a Chinese city: tiered pagodas (octagonal and gold-glazed for the most complex files), drum towers, courtyard halls, a green-roofed library for docs, a gatehouse for config, a round Temple of Heaven with blue roofs for tests and an imperial gate hall with a golden double roof for each module. Roofs are curved, with corners that sweep up. The lattice windows glow like lanterns, tinted by the overlay colour. The hall facade is drawn for Sonyx; the roof tiles and stone are CC0 textures from ambientCG (`frontend/public/textures/chinese`).
 
+The **Volcanic** and **Cyberpunk** skins are whole maps, not just colours. Volcanic builds the city from dark basalt with magma glowing at each building's foot and vents on the roofs. Three volcanoes surround it, with lava lakes in their craters, lava rivers running down the slopes, smoke, embers, boulders and lava trees, all on a plain of cooled lava. Cyberpunk swaps the architecture for stacked neon megablocks with vertical signs, antennas and holo rings. Ships fly lanes over the city with light trails, and there are holo billboards, sweeping searchlights, rain and a neon street grid. Credits: volcano, lava and rock textures from [ambientCG](https://ambientcg.com) (CC0, `frontend/public/textures/volcano`); ships, rocks and lava trees from Quaternius' [Ultimate Space Kit](https://quaternius.com) (CC0, `frontend/public/models/themes.glb`).
+
 Future City and Kingdom use [Kenney's Modular Buildings](https://kenney.nl/assets/modular-buildings) kit (CC0) for their square buildings, packed into `frontend/public/models/city-kit.glb` (about 75 KB) with its licence next to it.
 
 ## Ideas / next steps

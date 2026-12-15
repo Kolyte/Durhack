@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { StyleId } from '../../cosmetics/catalog';
 import { styledCity } from './styles';
+import type { ThemeId } from '../../cosmetics/catalog';
 import { kenneyCity, type CityKit } from './kenney';
 import { realisticCity, type FacadeId } from './realistic';
 import type { FileInfo } from '../../model/repoModel';
@@ -79,6 +80,56 @@ export function paintedTexture(key: string, size: number, paint: CanvasPaint, re
   else t.wrapS = THREE.RepeatWrapping;
   canvasCache.set(key, t);
   return t;
+}
+
+/**
+ * Four vertical neon signs side by side (white on transparent; the material colours them): stacked
+ * glyph-like strokes inside a frame, like the signs on a Cyberpunk street.
+ */
+let signTex: THREE.CanvasTexture | null = null;
+export function getSignTexture(): THREE.CanvasTexture {
+  if (signTex) return signTex;
+  const W = 256, H = 512, cw = W / 4;
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d')!;
+  let seed = 9173;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  ctx.strokeStyle = '#fff';
+  ctx.fillStyle = '#fff';
+  ctx.lineCap = 'round';
+  for (let v = 0; v < 4; v++) {
+    const x0 = v * cw;
+    ctx.lineWidth = 3;
+    ctx.strokeRect(x0 + 6, 6, cw - 12, H - 12);
+    // A column of glyphs: each a few strokes in a cell.
+    const glyphs = 5 + Math.floor(rnd() * 3);
+    const gh = (H - 40) / glyphs;
+    ctx.lineWidth = 4;
+    for (let gI = 0; gI < glyphs; gI++) {
+      const cy = 20 + gI * gh, gx = x0 + 14, gw = cw - 28, ghh = gh - 10;
+      const strokes = 2 + Math.floor(rnd() * 3);
+      for (let k = 0; k < strokes; k++) {
+        ctx.beginPath();
+        if (rnd() > 0.5) {
+          const yy = cy + rnd() * ghh;
+          ctx.moveTo(gx + rnd() * gw * 0.3, yy);
+          ctx.lineTo(gx + gw * (0.7 + rnd() * 0.3), yy + (rnd() - 0.5) * 6);
+        } else {
+          const xx = gx + rnd() * gw;
+          ctx.moveTo(xx, cy + rnd() * ghh * 0.3);
+          ctx.lineTo(xx + (rnd() - 0.5) * 10, cy + ghh * (0.7 + rnd() * 0.3));
+        }
+        ctx.stroke();
+      }
+      if (rnd() > 0.6) ctx.fillRect(gx + gw * 0.4, cy + ghh * 0.4, 6, 6);
+    }
+  }
+  signTex = new THREE.CanvasTexture(canvas);
+  signTex.colorSpace = THREE.SRGBColorSpace;
+  signTex.anisotropy = 4;
+  return signTex;
 }
 
 /** Fruit skin: a soft blush towards the top and fine pale speckles, multiplied by the overlay colour. */
@@ -242,9 +293,9 @@ export interface Part {
    * "real" a photographed facade and "roof" plain concrete or lacquer (realistic buildings, see
    * realistic.ts), "tile" tinted roof tiles and "stone" paving (Chinese buildings, see chinese.ts),
    * "planet" a real planet surface and "ring" Saturn-style ring bands (galaxy), "fruit" a glossy
-   * fruit skin in the overlay colour (Code Tree).
+   * fruit skin in the overlay colour (Code Tree), "sign" a neon sign from the sign atlas (Cyberpunk).
    */
-  mat: 'body' | 'accent' | 'glow' | 'facade' | 'real' | 'roof' | 'tile' | 'stone' | 'planet' | 'ring' | 'fruit';
+  mat: 'body' | 'accent' | 'glow' | 'facade' | 'real' | 'roof' | 'tile' | 'stone' | 'planet' | 'ring' | 'fruit' | 'sign';
   /** The geometry is shared (a model-kit piece): it is copied when merged, never disposed. */
   shared?: boolean;
   position?: [number, number, number];
@@ -298,8 +349,11 @@ export function shapeFor(
   traits: BuildingTraits = { complexity: 0.3, concurrent: false },
   style: StyleId = 'style.classic',
   kit: CityKit | null = null,
+  theme?: ThemeId,
 ): ShapeRecipe {
   if (mode === 'city') {
+    // A themed map (Volcanic, Cyberpunk) has its own buildings, whatever the architecture style.
+    if (theme) return realisticCity(kind, h, footprint, traits, theme) ?? cityShape(kind, h, footprint, traits);
     return (
       styledCity(style, kind, h, footprint, traits, kit) ??
       // The classic skyline is realistic; the shop's styles use the model kit for tests, docs and config.
