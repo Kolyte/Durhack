@@ -116,7 +116,7 @@ Sonyx works with no accounts at all. Two optional features turn it into a produc
 | ✨ Gemini file explanations | | ✓ |
 | Source files analysed per repo | 48 | 120 |
 | 🔒 Your private repositories | | ✓ |
-| 🎬 Video clips with music | | ✓ |
+| 🎬 Video clips with music | 720p, 15 s, "Made with Sonyx" watermark | 1080p, up to 30 s, no watermark |
 
 Each feature switches on only when its keys are set:
 

@@ -12,7 +12,7 @@ import { createGlowMaterial } from './glow';
 import { noRaycast } from '../worlds/random';
 import type { SkinDef, StyleId } from '../../cosmetics/catalog';
 import { windowTexture } from '../../cosmetics/windows';
-import { useCityKit } from './kenney';
+import { createFacadeMaterial, useCityKit } from './kenney';
 
 interface Props {
   file: FileInfo;
@@ -31,6 +31,10 @@ interface Props {
 }
 
 const DARK = new THREE.Color('#0b1226');
+/** Clipping-plane height that cuts nothing. */
+const NO_CLIP = 1e6;
+/** Height of one floor of a kit building, per unit of footprint (kit floors are 0.63 × half the width). */
+const BUILD_FLOOR = 0.315;
 /** At most how much brighter than the plain walls the kit's palette is shown, so its detail reads at night. */
 const FACADE_LIFT = 4.5;
 // Explicit defaults: React Three Fiber keeps a previous value when a prop disappears, so a part that
@@ -38,6 +42,12 @@ const FACADE_LIFT = 4.5;
 const ORIGIN: [number, number, number] = [0, 0, 0];
 const UNIT: [number, number, number] = [1, 1, 1];
 const tmpColor = new THREE.Color();
+/** A stable number from a file path (FNV-1a), so each building keeps its own lit windows. */
+const seedOf = (id: string) => {
+  let h = 2166136261;
+  for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619);
+  return (h >>> 0) / 4294967296 * 100;
+};
 const tmpVec = new THREE.Vector3();
 
 /** One file. Its geometry depends on its role (source, module, config, test, docs) and the view mode. */
@@ -69,14 +79,20 @@ export const FileShape = memo(function FileShape({ file, layout, mode, color, me
   // whole life. Views only swap the emissive texture and surface values: the shader features stay
   // identical, so three.js never has to recompile shaders when you switch views (that was the main
   // cause of freezes and audio stutter).
+  // Construction: in Code City a building is revealed floor by floor (on arrival, and again when it
+  // grows). A clipping plane per file cuts it at the current floor; when done it moves far away.
+  // Every material always has the plane, so starting or finishing never recompiles a shader.
+  const clip = useMemo(() => new THREE.Plane(new THREE.Vector3(0, -1, 0), NO_CLIP), []);
+  const built = useRef(0);
   const materials = useMemo(
     () => ({
-      body: new THREE.MeshStandardMaterial({ emissiveMap: getWhiteTexture(), toneMapped: false }),
-      accent: new THREE.MeshStandardMaterial({ roughness: 0.3, metalness: 0.2, toneMapped: false }),
+      body: new THREE.MeshStandardMaterial({ emissiveMap: getWhiteTexture(), toneMapped: false, clippingPlanes: [clip] }),
+      accent: new THREE.MeshStandardMaterial({ roughness: 0.3, metalness: 0.2, toneMapped: false, clippingPlanes: [clip] }),
       glow: createGlowMaterial(),
       // Model-kit buildings: the kit's palette for walls and frames, the glass glows like the windows above.
-      facade: new THREE.MeshStandardMaterial({ roughness: 0.75, metalness: 0.05, toneMapped: false }),
+      facade: createFacadeMaterial(seedOf(file.id), clip),
     }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- created once per file (the seed only picks lit windows)
     [],
   );
   useEffect(() => {
@@ -129,9 +145,12 @@ export const FileShape = memo(function FileShape({ file, layout, mode, color, me
     if (lastMode.current !== mode) {
       lastMode.current = mode;
       appear.current = 0.2;
+      built.current = 0;
     }
     appear.current = Math.min(1, appear.current + delta * 1.8);
-    const grow = 1 - Math.pow(1 - appear.current, 3);
+    const city = mode === 'city';
+    // In the city, buildings are constructed instead of scaled up.
+    const grow = city ? 1 : 1 - Math.pow(1 - appear.current, 3);
 
     const pulse = readDecay(pulses.node, file.id, delta, 3);
     // Time-lapse: files grow from nothing to today's size as their history plays.
@@ -139,6 +158,16 @@ export const FileShape = memo(function FileShape({ file, layout, mode, color, me
     growth.current += (targetGrowth - growth.current) * (1 - Math.exp(-delta * 8));
     const scale = Math.max(0.0001, growth.current) * grow * (1 + pulse * (mode === 'city' ? 0.12 : 0.28) + (emphasis === 'selected' ? 0.1 : 0) + (hovered ? 0.05 : 0));
     inner.current.scale.lerp(tmpVec.set(scale, scale, scale), 1 - Math.exp(-delta * 12));
+
+    // Construction: rise a floor at a time (about 1.5 s for any height), lit up while it's built.
+    const top = recipe.anchorY;
+    let building = false;
+    if (city && built.current < top && !historyState.active) {
+      built.current = Math.min(top, built.current + delta * Math.max(1.2, top / 1.5));
+      building = built.current < top;
+    } else if (!city || historyState.active) built.current = top;
+    const floor = BUILD_FLOOR * footprint;
+    clip.constant = building ? pos.current.y + (Math.floor(built.current / floor) * floor + 0.002) * inner.current.scale.y : NO_CLIP;
     for (const sp of spinners.current) sp.rotation.z += delta * (0.3 + file.concurrency * 0.08);
 
     const dim = emphasis === 'dim';
@@ -150,7 +179,6 @@ export const FileShape = memo(function FileShape({ file, layout, mode, color, me
 
     // City façades: dark walls, windows lit in the metric colour (they flash when the note plays).
     // Elsewhere: a darker body with an emissive glow.
-    const city = mode === 'city';
     if (city && wall) tmpColor.copy(wall).lerp(DARK, dim ? 0.85 : 0);
     else tmpColor.copy(color).lerp(DARK, dim ? 0.9 : city ? 0.8 : 0.45);
     body.color.copy(tmpColor);
@@ -162,6 +190,10 @@ export const FileShape = memo(function FileShape({ file, layout, mode, color, me
     facade.color.copy(tmpColor).multiplyScalar(Math.min(FACADE_LIFT, Math.max(1, 0.22 / Math.max(lum, 0.001))));
     facade.emissive.copy(color);
     facade.emissiveIntensity = body.emissiveIntensity * 1.3;
+    // Hotter files keep more of their windows lit; a note lights every window for a moment.
+    const fu = facade.userData.uniforms;
+    fu.uLit.value = dim ? 0.25 : 0.35 + metric * 0.55 + extra * 0.2;
+    fu.uFlash.value = Math.min(1, pulse * 1.5 + (building ? 0.6 : 0));
     accent.color.copy(color).lerp(DARK, dim ? 0.8 : 0.2);
     accent.emissive.copy(color);
     accent.emissiveIntensity = dim ? 0.1 : glow * 1.2 + 0.25;

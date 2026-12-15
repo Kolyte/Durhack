@@ -29,7 +29,7 @@ export interface CityKit {
 }
 
 /** Height of one wall piece, in kit units (its width and depth are 1). */
-const FLOOR = 0.63;
+export const FLOOR = 0.63;
 
 let kit: CityKit | null = null;
 let started = false;
@@ -53,6 +53,7 @@ function load() {
           for (const a of ['position', 'normal', 'uv']) g.setAttribute(a, mesh.geometry.getAttribute(a).clone());
           g.setIndex(mesh.geometry.index!.clone());
           g.applyMatrix4(mesh.matrixWorld);
+          if (node.name.startsWith('building-') || node.name === 'roof-flat-top') cullHidden(g, node.name !== 'roof-flat-top');
           pieces.set(node.name, g);
           map ??= (mesh.material as THREE.MeshStandardMaterial).map;
         });
@@ -64,6 +65,26 @@ function load() {
     undefined,
     (err) => console.warn('Code City models failed to load; using the simple buildings.', err),
   );
+}
+
+/**
+ * Drops faces that are always hidden in a building: every piece sits in a 2 × 2 floor turned so its
+ * window face (+z) and its +x side face outwards, so its −x side, its back (−z) and its underside
+ * touch other pieces. Tops stay: they close the building off while it's under construction.
+ * About a quarter fewer triangles per building.
+ */
+function cullHidden(g: THREE.BufferGeometry, sides: boolean) {
+  const pos = g.getAttribute('position');
+  const idx = g.index!;
+  const keep: number[] = [];
+  const on = (a: number, b: number, c: number, axis: 'getX' | 'getY' | 'getZ', v: number) =>
+    Math.abs(pos[axis](a) - v) < 1e-3 && Math.abs(pos[axis](b) - v) < 1e-3 && Math.abs(pos[axis](c) - v) < 1e-3;
+  for (let t = 0; t < idx.count; t += 3) {
+    const a = idx.getX(t), b = idx.getX(t + 1), c = idx.getX(t + 2);
+    const hidden = on(a, b, c, 'getY', 0) || (sides && (on(a, b, c, 'getX', -0.5) || on(a, b, c, 'getZ', -0.5)));
+    if (!hidden) keep.push(a, b, c);
+  }
+  g.setIndex(keep);
 }
 
 /** Paints a mask of the palette's blue (glass) swatches. */
@@ -86,6 +107,43 @@ function glassMask(map: THREE.Texture): THREE.Texture {
   t.colorSpace = THREE.SRGBColorSpace;
   t.magFilter = THREE.NearestFilter;
   return t;
+}
+
+export interface FacadeUniforms {
+  /** Share of windows lit, 0–1. */
+  uLit: { value: number };
+  /** Per-file seed, so every building has its own pattern of lit windows. */
+  uSeed: { value: number };
+  /** 0–1: lights the dark windows too (when the file's note plays). */
+  uFlash: { value: number };
+}
+
+/**
+ * Material for kit buildings: the kit's palette for walls and frames, and glass that glows in the
+ * file's colour. Only some windows are lit (a different pattern per building); a note lights them all.
+ * Every file's material shares one compiled shader (same cache key); only the uniforms differ.
+ */
+export function createFacadeMaterial(seed: number, clip?: THREE.Plane): THREE.MeshStandardMaterial & { userData: { uniforms: FacadeUniforms } } {
+  const uniforms: FacadeUniforms = { uLit: { value: 0.6 }, uSeed: { value: seed }, uFlash: { value: 0 } };
+  const m = new THREE.MeshStandardMaterial({ roughness: 0.75, metalness: 0.05, toneMapped: false, clippingPlanes: clip ? [clip] : null });
+  m.userData.uniforms = uniforms;
+  m.customProgramCacheKey = () => 'sonyx-facade-1';
+  m.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vKitPos;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvKitPos = position;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vKitPos;\nuniform float uLit;\nuniform float uSeed;\nuniform float uFlash;')
+      .replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
+        // Roughly one cell per window: is this window lit tonight?
+        float kitHash = fract(sin(dot(floor(vKitPos * 5.0), vec3(12.9898, 78.233, 37.719)) + uSeed) * 43758.5453);
+        totalEmissiveRadiance *= mix(min(1.0, 0.05 + uFlash), 1.0, step(kitHash, uLit));`,
+      );
+  };
+  return m as THREE.MeshStandardMaterial & { userData: { uniforms: FacadeUniforms } };
 }
 
 function subscribe(cb: () => void) {
@@ -123,11 +181,7 @@ function stack(k: CityKit, tiers: Tier[], roofDetail: Piece | null): { parts: Pa
   let topW = tiers[0].w;
   tiers.forEach((t, ti) => {
     const c = t.w / 2;
-    const floors = Math.max(1, Math.round(t.h / (FLOOR * c)));
-    for (let f = 0; f < floors; f++) {
-      CELLS.forEach(([x, z, rot], ci) => parts.push(piece(k, t.wall(f, ci, floors), x * c, y, z * c, rot, c)));
-      y += FLOOR * c;
-    }
+    y = kitFloors(k, parts, t.w, t.h, y, t.wall);
     // Flat roof slab over the tier (it overhangs a little, like a cornice), ringed by a glowing band
     // that sits inside the slab's edge so the roof itself stays visible.
     CELLS.forEach(([x, z, rot]) => parts.push(piece(k, 'roof-flat-top', x * c, y, z * c, rot, c)));
@@ -141,7 +195,36 @@ function stack(k: CityKit, tiers: Tier[], roofDetail: Piece | null): { parts: Pa
   return { parts, top: y, topW };
 }
 
-function piece(k: CityKit, name: Piece, x: number, y: number, z: number, rotY: number, s: number): Part {
+/**
+ * Adds whole floors (2 × 2 kit pieces, `w` wide) from height `y` until they reach about `h` more,
+ * each floor turned `twist` radians further than the one below. Returns the height reached.
+ * Used by the shop styles too.
+ */
+export function kitFloors(
+  k: CityKit,
+  parts: Part[],
+  w: number,
+  h: number,
+  y: number,
+  wall: (f: number, c: number, floors: number) => Piece,
+  twist = 0,
+): number {
+  const c = w / 2;
+  const floors = Math.max(1, Math.round(h / (FLOOR * c)));
+  for (let f = 0; f < floors; f++) {
+    const a = f * twist;
+    const cos = Math.cos(a), sin = Math.sin(a);
+    CELLS.forEach(([x, z, rot], ci) =>
+      parts.push(piece(k, wall(f, ci, floors), (x * cos + z * sin) * c, y, (z * cos - x * sin) * c, rot + a, c)),
+    );
+    y += FLOOR * c;
+  }
+  return y;
+}
+
+export type { Piece as KitPiece };
+
+export function piece(k: CityKit, name: Piece, x: number, y: number, z: number, rotY: number, s: number): Part {
   return { geometry: k.pieces.get(name)!, mat: 'facade', shared: true, position: [x, y, z], rotation: [0, rotY, 0], scale: [s, s, s] };
 }
 

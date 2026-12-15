@@ -3,8 +3,8 @@ import { useEffect } from 'react';
 import { accountStore, closePricing, manageSubscription, signIn, upgrade } from '../state/account';
 import { useStore } from '../state/store';
 
-const FREE = ['Any public GitHub repo', 'City, Galaxy and Tree views', 'All 7 music styles', 'Built-in file explanations', 'Leaderboard'];
-const PRO = ['Everything in Free', 'Gemini explanations for any file', 'Video clips of your repo with its music', 'Your private repositories', 'Bigger repos: 120 source files analysed (vs 48)', 'Support Sonyx development'];
+const FREE = ['Any public GitHub repo', 'City, Galaxy and Tree views', 'All 7 music styles', 'Built-in file explanations', 'Leaderboard', 'Video clips (720p, 15 s, Sonyx watermark)'];
+const PRO = ['Everything in Free', 'Gemini explanations for any file', 'Video clips in 1080p, up to 30 s, no watermark', 'Your private repositories', 'Bigger repos: 120 source files analysed (vs 48)', 'Support Sonyx development'];
 
 /** Free vs Pro, with the upgrade action. Payments run on Stripe Checkout (Stripe hosts the card form). */
 export function PricingModal() {

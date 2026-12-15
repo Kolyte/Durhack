@@ -276,8 +276,8 @@ export function shapeFor(
 ): ShapeRecipe {
   if (mode === 'city') {
     return (
-      styledCity(style, kind, h, footprint, traits) ??
-      (kit && style === 'style.classic' ? kenneyCity(kit, kind, h, footprint, traits) : null) ??
+      styledCity(style, kind, h, footprint, traits, kit) ??
+      (kit ? kenneyCity(kit, kind, h, footprint, traits) : null) ??
       cityShape(kind, h, footprint, traits)
     );
   }

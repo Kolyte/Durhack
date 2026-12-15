@@ -3,19 +3,34 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { FileInfo } from '../../model/repoModel';
 import type { StyleId } from '../../cosmetics/catalog';
 import { box, windowedBox, windowedCylinder, withBeacon, type BuildingTraits, type Part, type ShapeRecipe } from './geometry';
+import { FLOOR, kitFloors, piece, type CityKit, type KitPiece } from './kenney';
 
 /**
  * Building styles from the shop. Each returns a recipe for Code City, or null to use the classic
  * skyline. The same rules still apply: taller = more lines, more elaborate = more complex code,
  * modules are landmarks, async code gets a rooftop beacon.
+ * Square buildings are stacked from the Code City model kit once it has loaded (see kenney.ts);
+ * round ones (pods, needles, wizard towers) stay as they are.
  */
-export function styledCity(style: StyleId, kind: FileInfo['kind'], h: number, w: number, traits: BuildingTraits): ShapeRecipe | null {
+export function styledCity(
+  style: StyleId,
+  kind: FileInfo['kind'],
+  h: number,
+  w: number,
+  traits: BuildingTraits,
+  kit: CityKit | null = null,
+): ShapeRecipe | null {
   if (style === 'style.classic') return null;
+  kitNow = kit;
   // Tests, docs and config keep their classic shapes in every style (they read as "civic" buildings),
   // except where a style redraws them below.
   const make = style === 'style.future' ? future : style === 'style.kingdom' ? kingdom : pagoda;
   return make(kind, h, w, traits);
 }
+
+/** The kit for the recipe being built (set by styledCity; recipes are built synchronously). */
+let kitNow: CityKit | null = null;
+const door = (p: KitPiece) => (f: number, c: number): KitPiece => (f === 0 && c === 0 ? 'building-door' : p);
 
 const cyl = (r: number, height: number, y: number, mat: Part['mat'] = 'accent', segments = 12): Part => ({
   geometry: new THREE.CylinderGeometry(r, r, height, segments),
@@ -81,7 +96,17 @@ function future(kind: FileInfo['kind'], h: number, w: number, traits: BuildingTr
     parts.push({ geometry: new THREE.SphereGeometry(r * 0.55, 14, 10), mat: 'accent', position: [0, h + r * 0.4, 0] });
     return withBeacon({ anchorY: h + r, parts }, traits);
   }
-  // Twister: slabs rotating as they rise.
+  // Twister: glass floors rotating as they rise.
+  if (kitNow) {
+    const tw = w * 0.82;
+    const twist = 0.12;
+    const parts: Part[] = [];
+    const top = kitFloors(kitNow, parts, tw, h, 0, door('building-window-large'), twist);
+    const floors = Math.round(top / (FLOOR * tw / 2));
+    const edge = new THREE.BoxGeometry(tw * 1.08, 0.04, tw * 1.08).rotateY((floors - 1) * twist);
+    parts.push({ geometry: edge, mat: 'accent', position: [0, top, 0] });
+    return withBeacon({ anchorY: top + 0.1, parts }, traits);
+  }
   const slabs = Math.max(3, Math.min(8, Math.round(h * 2.2)));
   const sh = h / slabs;
   const parts: Part[] = [];
@@ -144,6 +169,13 @@ function kingdom(kind: FileInfo['kind'], h: number, w: number, traits: BuildingT
   if (cx < 0.25) {
     // Cottage: a small house with a steep roof.
     const bh = Math.max(0.45, h * 0.6);
+    if (kitNow) {
+      const parts: Part[] = [];
+      const bw = w * 0.8;
+      const top = kitFloors(kitNow, parts, bw, bh, 0, door('building-windows-round'));
+      parts.push(piece(kitNow, 'roof-gable', 0, top, 0, 0, bw));
+      return withBeacon({ anchorY: top + bw * 0.55, parts }, traits);
+    }
     return withBeacon({ anchorY: bh + 0.5, parts: [box(w * 0.8, bh, w * 0.7, 0), roof(w * 0.66, 0.55, bh)] }, traits);
   }
   if (cx > 0.6) {
@@ -163,6 +195,13 @@ function kingdom(kind: FileInfo['kind'], h: number, w: number, traits: BuildingT
     );
   }
   // Keep: a square tower with battlements.
+  if (kitNow) {
+    const parts: Part[] = [];
+    const kw = w * 0.85;
+    const top = kitFloors(kitNow, parts, kw, h, 0, door('building-windows-round'));
+    parts.push(merlons(kw * 1.04, top));
+    return withBeacon({ anchorY: top + 0.2, parts }, traits);
+  }
   return withBeacon({ anchorY: h + 0.2, parts: [box(w * 0.85, h, w * 0.85, 0), merlons(w * 0.85, h)] }, traits);
 }
 
@@ -177,8 +216,13 @@ function pagoda(kind: FileInfo['kind'], h: number, w: number, traits: BuildingTr
   let tw = w * 0.78;
   for (let i = 0; i < tiers; i++) {
     const bodyH = th * 0.7;
-    parts.push(box(tw, bodyH, tw, y));
-    y += bodyH;
+    if (kitNow) {
+      const wall: KitPiece = i % 2 ? 'building-windows-round' : 'building-window';
+      y = kitFloors(kitNow, parts, tw, bodyH, y, i === 0 ? door(wall) : () => wall);
+    } else {
+      parts.push(box(tw, bodyH, tw, y));
+      y += bodyH;
+    }
     // Wide, shallow roof with upturned eaves (a flattened 4-sided cone, slightly wider at the corners).
     parts.push({ geometry: new THREE.ConeGeometry(tw * 0.95, th * 0.32, 4, 1, true), mat: 'accent', position: [0, y + th * 0.15, 0], rotation: [0, Math.PI / 4, 0] });
     parts.push({ geometry: new THREE.ConeGeometry(tw * 0.78, th * 0.3, 4), mat: 'accent', position: [0, y + th * 0.16, 0], rotation: [0, Math.PI / 4, 0] });
