@@ -106,15 +106,17 @@ public class PullRequestBot {
             if (batch.size() < 100) break;
         }
         // Public repos: make sure the city is analysed, so the clip in the comment can be drawn.
+        // The installation token is used, so this comes out of the app's own allowance, not the shared one.
         if (!privateRepo && cities.snapshot(repo).isEmpty()) {
             List<ComposeEvent> events = new ArrayList<>();
-            analyzer.analyzeAndStream("https://github.com/" + repo, GitHubAnalyzerService.MAX_CODE_FILES, null, ev -> {
+            GitHubAnalyzerService.Info info = new GitHubAnalyzerService.Info();
+            analyzer.analyzeAndStream("https://github.com/" + repo, GitHubAnalyzerService.MAX_CODE_FILES, 0, token, ev -> {
                 synchronized (events) {
                     events.add(ev);
                 }
-            });
+            }, info);
             synchronized (events) {
-                cities.put(events, GitHubAnalyzerService.MAX_CODE_FILES);
+                cities.put(events, GitHubAnalyzerService.MAX_CODE_FILES, info);
             }
         }
         String text = body(repo, number, files, privateRepo || cities.snapshot(repo).isEmpty() ? null

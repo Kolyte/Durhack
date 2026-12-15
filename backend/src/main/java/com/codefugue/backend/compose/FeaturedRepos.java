@@ -6,6 +6,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
+import com.codefugue.backend.github.GitHubBudget;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -28,10 +29,17 @@ public class FeaturedRepos {
     private final AnalysisCache cache;
     private final List<String> repos;
 
-    public FeaturedRepos(GitHubAnalyzerService analyzer, AnalysisCache cache, @Value("${FEATURED_REPOS:}") String list) {
+    private final boolean hasToken;
+
+    private final GitHubBudget budget;
+
+    public FeaturedRepos(GitHubAnalyzerService analyzer, AnalysisCache cache, GitHubBudget budget, @Value("${FEATURED_REPOS:}") String list,
+                         @Value("${GITHUB_TOKEN:}") String githubToken) {
+        this.budget = budget;
         this.analyzer = analyzer;
         this.cache = cache;
         this.repos = parse(list.isBlank() ? DEFAULT : list);
+        this.hasToken = !githubToken.isBlank();
     }
 
     static List<String> parse(String list) {
@@ -43,31 +51,49 @@ public class FeaturedRepos {
     public List<Map<String, Object>> featured() {
         List<Map<String, Object>> out = new ArrayList<>();
         for (String r : repos) {
-            out.add(Map.of("repo", r, "ready", cache.get(r, GitHubAnalyzerService.MAX_CODE_FILES).isPresent()));
+            out.add(Map.of("repo", r, "ready", cache.lookup(r, GitHubAnalyzerService.MAX_CODE_FILES).isPresent()));
         }
         return out;
     }
 
-    /** Shortly after start-up, then every six hours: analyse each featured repo that isn't freshly cached. */
+    /**
+     * Shortly after start-up, then every six hours: make sure each featured repo's saved city is current. A saved
+     * city is checked with its ETag (free when unchanged); only a changed or missing one is analysed again.
+     */
     @Scheduled(initialDelayString = "${FEATURED_WARM_DELAY_MS:5000}", fixedDelay = 6 * 60 * 60 * 1000L)
     public void warm() {
-        for (String r : repos) {
-            if (cache.isFresh(r, GitHubAnalyzerService.MAX_CODE_FILES, FRESH_MS)) continue;
+        // Without GITHUB_TOKEN GitHub allows only 60 API requests an hour for everyone on this server: warm just the
+        // first repo (two requests), so visitors' own repos and battles aren't starved.
+        List<String> toWarm = hasToken ? repos : repos.subList(0, Math.min(1, repos.size()));
+        if (!hasToken) log.info("GITHUB_TOKEN not set: preparing only {} ahead of time", toWarm);
+        int max = GitHubAnalyzerService.MAX_CODE_FILES;
+        for (String r : toWarm) {
+            if (budget.lowForAnonymous()) {
+                log.info("Keeping the rest of the GitHub allowance for visitors; featured repos wait for the next run");
+                break;
+            }
+            var saved = cache.lookup(r, max).orElse(null);
+            if (saved != null && saved.etag() != null && saved.branch() != null) {
+                try {
+                    if (analyzer.unchanged(saved.repoName(), saved.branch(), saved.etag(), null)) {
+                        cache.confirm(r, max);
+                        continue;
+                    }
+                } catch (Exception e) {
+                    continue; // GitHub busy: keep the saved city
+                }
+            }
             List<ComposeEvent> events = new ArrayList<>();
-            analyzer.analyzeAndStream("https://github.com/" + r, GitHubAnalyzerService.MAX_CODE_FILES, null,
-                    ev -> {
-                        synchronized (events) {
-                            events.add(ev);
-                        }
-                    });
+            GitHubAnalyzerService.Info info = new GitHubAnalyzerService.Info();
+            analyzer.analyzeAndStream("https://github.com/" + r, max, 0, null, ev -> {
+                synchronized (events) {
+                    events.add(ev);
+                }
+            }, info);
             synchronized (events) {
-                cache.put(events, GitHubAnalyzerService.MAX_CODE_FILES);
+                cache.put(events, max, info);
             }
-            boolean ok = cache.get(r, GitHubAnalyzerService.MAX_CODE_FILES).isPresent();
-            log.info("Featured repo {} {}", r, ok ? "ready" : "failed");
-            if (!ok && events.stream().anyMatch(e -> e instanceof ComposeEvent.ErrorEvent err && err.message().contains("rate limit"))) {
-                break; // Out of GitHub requests: try again at the next run.
-            }
+            log.info("Featured repo {} {}", r, cache.get(r, max).isPresent() ? "ready" : "failed");
         }
     }
 }

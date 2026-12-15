@@ -48,7 +48,7 @@ export type ComposeEvent =
   | { type: 'EDGE_FOUND'; sourceId: string; targetId: string }
   | ({ type: 'DEPENDENCIES' } & Manifest)
   | { type: 'COMPOSITION_READY'; totalAnalyzed: number }
-  | { type: 'ERROR'; message: string };
+  | { type: 'ERROR'; message: string; reason?: 'sign_in' | null };
 
 export type ViewMode = 'city' | 'galaxy' | 'tree';
 /** risk: complex files that change often (needs churn from GitHub); change: what an open pull request touches. */

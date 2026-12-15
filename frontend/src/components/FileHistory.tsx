@@ -1,5 +1,6 @@
 import { Code2, ExternalLink, Loader2, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { complexityLevel } from '../audio/composer';
 import type { FileInfo } from '../model/repoModel';
 import { insightStore, riskOf } from '../state/insight';
@@ -58,6 +59,7 @@ export function FileHistory({ file, meta }: { file: FileInfo; meta: RepoMeta }) 
       .then(async (r) => {
         const body = await r.json().catch(() => null);
         if (!r.ok) throw new Error(body?.message ?? 'GitHub is busy right now.');
+        if (body?.error === 'sign_in') throw new Error(body.message);
         return body as FileFacts;
       })
       .then((f) => {
@@ -139,7 +141,9 @@ function CodeViewer({ path, text, truncated, url, onClose }: { path: string; tex
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
   const lines = text.split('\n');
-  return (
+  // Rendered on <body>: inside the inspector (its own layer, with scrolling) the viewer was trapped behind
+  // the header and the deck, and clicks around it went to the inspector instead.
+  return createPortal(
     <div className="modal-backdrop" onClick={onClose}>
       <div className="code-viewer panel" role="dialog" aria-label={`Code of ${path}`} onClick={(e) => e.stopPropagation()}>
         <div className="code-viewer__head">
@@ -165,6 +169,7 @@ function CodeViewer({ path, text, truncated, url, onClose }: { path: string; tex
         </pre>
         {truncated && <p className="note">Only the first {lines.length} lines are shown.</p>}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

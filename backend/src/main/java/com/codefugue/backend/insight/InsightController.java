@@ -32,8 +32,10 @@ public class InsightController {
     private final InsightService insight;
     private final AccountService accounts;
     private final GitHubTokens tokens;
+    private final com.codefugue.backend.github.GitHubBudget budget;
 
-    public InsightController(InsightService insight, AccountService accounts, GitHubTokens tokens) {
+    public InsightController(InsightService insight, AccountService accounts, GitHubTokens tokens, com.codefugue.backend.github.GitHubBudget budget) {
+        this.budget = budget;
         this.insight = insight;
         this.accounts = accounts;
         this.tokens = tokens;
@@ -44,8 +46,17 @@ public class InsightController {
         return parts.length == 2 ? RepoRef.parse(parts[0], parts[1]) : null;
     }
 
+    /** Private repos: the Pro user's private token. Public: the signed-in person's own token (their allowance), else null. */
     private String token(Boolean privateRepo, Principal principal, HttpServletRequest http) {
-        return Boolean.TRUE.equals(privateRepo) && accounts.canUsePro(principal) ? tokens.privateToken(principal, http).orElse(null) : null;
+        if (Boolean.TRUE.equals(privateRepo) && accounts.canUsePro(principal)) return tokens.privateToken(principal, http).orElse(null);
+        return principal == null ? null : tokens.userToken(principal, http).orElse(null);
+    }
+
+    /** Signed-out visitors wait (and are asked to sign in) while the server's GitHub allowance is low. */
+    private ResponseEntity<?> busy(String token) {
+        if (token != null || !budget.lowForAnonymous()) return null;
+        return ResponseEntity.status(429).body(Map.of("error", "sign_in",
+                "message", "Lots of people are using Sonyx right now. Sign in with GitHub (free) to see this straight away."));
     }
 
     private interface Call {
@@ -74,6 +85,7 @@ public class InsightController {
         RepoRef r = ref(repo);
         if (r == null || path.isBlank() || path.length() > 300 || path.contains("..")) return bad("Need a repo and a file");
         String token = token(privateRepo, principal, http);
+        if (busy(token) instanceof ResponseEntity<?> wait) return wait;
         return answer(() -> insight.file(r.owner(), r.name(), path, token));
     }
 
@@ -84,6 +96,7 @@ public class InsightController {
                 .filter(p -> p != null && !p.isBlank() && p.length() <= 300).distinct().limit(InsightService.MAX_CHURN_PATHS).toList();
         if (r == null || paths.isEmpty()) return bad("Need a repo and its files");
         String token = token(body.privateRepo(), principal, http);
+        if (busy(token) instanceof ResponseEntity<?> wait) return wait;
         return answer(() -> insight.churn(r.owner(), r.name(), paths, token));
     }
 
@@ -93,6 +106,7 @@ public class InsightController {
         RepoRef r = ref(repo);
         if (r == null) return bad("Need a repo");
         String token = token(privateRepo, principal, http);
+        if (busy(token) instanceof ResponseEntity<?> wait) return wait;
         return answer(() -> insight.pulls(r.owner(), r.name(), token));
     }
 
@@ -102,6 +116,7 @@ public class InsightController {
         RepoRef r = ref(repo);
         if (r == null || number < 1) return bad("Need a repo and a pull request number");
         String token = token(privateRepo, principal, http);
+        if (busy(token) instanceof ResponseEntity<?> wait) return wait;
         return answer(() -> insight.pull(r.owner(), r.name(), number, token));
     }
 }

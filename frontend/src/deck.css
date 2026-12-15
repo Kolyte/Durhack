@@ -669,7 +669,7 @@
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 60;
+  z-index: 1000;
   display: grid;
   place-items: center;
   padding: 24px;
@@ -864,4 +864,24 @@
 .site-nav__link.is-active {
   background: none;
   color: var(--signal);
+}
+
+.signin-prompt {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--below-header) + 40px);
+  transform: translateX(-50%);
+  z-index: 30;
+  width: min(440px, calc(100% - 32px));
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.signin-prompt p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.45;
 }

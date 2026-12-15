@@ -67,9 +67,19 @@ public sealed interface ComposeEvent {
         }
     }
 
-    record ErrorEvent(String type, String message) implements ComposeEvent {
+    /** @param reason "sign_in" when signing in with GitHub would let it go ahead (busy times), else null */
+    record ErrorEvent(String type, String message, String reason) implements ComposeEvent {
         public ErrorEvent(String message) {
-            this("ERROR", message);
+            this("ERROR", message, null);
+        }
+
+        public ErrorEvent(String message, String reason) {
+            this("ERROR", message, reason);
+        }
+
+        /** Signed-out visitors when the server's GitHub allowance is used up: signing in uses their own instead. */
+        public static ErrorEvent signIn() {
+            return new ErrorEvent("Lots of people are opening new repos right now. Sign in with GitHub (free) to open this one straight away.", "sign_in");
         }
     }
 }

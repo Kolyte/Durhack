@@ -1,6 +1,7 @@
 package com.codefugue.backend.compose;
 
 import com.codefugue.backend.account.GitHubTokens;
+import com.codefugue.backend.github.GitHubBudget;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.server.ServerHttpRequest;
 import org.springframework.http.server.ServerHttpResponse;
@@ -36,16 +37,19 @@ public class WebSocketConfig implements WebSocketConfigurer {
     private final AnalysisCache cache;
     private final RecentAnalyses recentAnalyses;
     private static final String PRIVATE_TOKEN = "sonyx.githubToken";
+    private static final String USER_TOKEN = "sonyx.githubUserToken";
+    private final GitHubBudget budget;
     private final AccountService accounts;
     private final GitHubTokens tokens;
     private final String[] allowedOrigins;
     private final JsonMapper mapper = JsonMapper.builder().build();
 
-    public WebSocketConfig(GitHubAnalyzerService analyzer, AnalysisCache cache, RecentAnalyses recentAnalyses, AccountService accounts,
+    public WebSocketConfig(GitHubAnalyzerService analyzer, AnalysisCache cache, GitHubBudget budget, RecentAnalyses recentAnalyses, AccountService accounts,
                            GitHubTokens tokens, @Value("${ALLOWED_ORIGINS:}") String allowedOrigins) {
         this.tokens = tokens;
         this.analyzer = analyzer;
         this.cache = cache;
+        this.budget = budget;
         this.recentAnalyses = recentAnalyses;
         this.accounts = accounts;
         this.allowedOrigins = Arrays.stream(allowedOrigins.split(",")).map(String::trim).filter(o -> !o.isEmpty())
@@ -62,10 +66,36 @@ public class WebSocketConfig implements WebSocketConfigurer {
         }
     }
 
+    /**
+     * Sends a saved city if there is one that is still current. A city confirmed in the last few minutes is sent
+     * straight away; an older one is checked with GitHub first (free when unchanged). If GitHub can't be asked
+     * right now, the saved city is still better than nothing. Returns false when the repo must be analysed.
+     */
+    private boolean replayCached(WebSocketSession session, String name, int maxFiles, String token) {
+        var hit = cache.lookup(name, maxFiles).orElse(null);
+        if (hit == null) return false;
+        if (cache.needsCheck(hit) && hit.etag() != null && hit.branch() != null) {
+            try {
+                if (!analyzer.unchanged(name, hit.branch(), hit.etag(), token)) return false;
+                cache.confirm(name, maxFiles);
+            } catch (Exception e) {
+                // GitHub busy or unreachable: the saved city it is.
+            }
+        } else if (cache.needsCheck(hit) && (token != null || !budget.lowForAnonymous())) {
+            return false; // saved without an ETag: analyse again while there's allowance
+        }
+        for (ComposeEvent event : hit.events()) send(session, event);
+        return true;
+    }
+
     /** "Load more" on a big repo: the next stage of its largest source files, up to the account's limit. */
     private void loadMore(WebSocketSession session, String repoUrl, int offset, boolean pro, String userToken) {
         int cap = pro ? GitHubAnalyzerService.PRO_MAX_TOTAL_FILES : GitHubAnalyzerService.MAX_TOTAL_FILES;
         int stage = pro ? GitHubAnalyzerService.PRO_MAX_CODE_FILES : GitHubAnalyzerService.STAGE_FILES;
+        if (userToken == null && budget.lowForAnonymous()) {
+            send(session, ComposeEvent.ErrorEvent.signIn());
+            return;
+        }
         if (offset >= cap) {
             send(session, new ComposeEvent.ErrorEvent(pro
                     ? "That's as much of this repo as Sonyx can show."
@@ -96,23 +126,25 @@ public class WebSocketConfig implements WebSocketConfigurer {
                 // Pro subscribers (signed in via the session cookie on the handshake) get bigger repos analysed.
                 boolean pro = accounts.isProSubscriber(session.getPrincipal());
                 int maxFiles = pro ? GitHubAnalyzerService.PRO_MAX_CODE_FILES : GitHubAnalyzerService.MAX_CODE_FILES;
-                // Private repos: the user's own token, captured at the handshake (Pro, opted in).
-                String userToken = (String) session.getAttributes().get(PRIVATE_TOKEN);
+                // Private repos: the user's own token, captured at the handshake (Pro, opted in). Anyone signed in:
+                // their own GitHub allowance, so the server's is left for signed-out visitors (see GitHubBudget).
+                String privateToken = (String) session.getAttributes().get(PRIVATE_TOKEN);
+                String token = privateToken != null ? privateToken : (String) session.getAttributes().get(USER_TOKEN);
                 Thread.startVirtualThread(() -> {
                     if (offset > 0) {
-                        loadMore(session, repoUrl, offset, pro, userToken);
+                        loadMore(session, repoUrl, offset, pro, token);
                         return;
                     }
-                    // Already analysed (a featured repo, or someone opened it recently): the whole city at once.
                     String name = repoName(repoUrl);
-                    var cached = name == null ? null : cache.get(name, maxFiles).orElse(null);
-                    if (cached != null) {
-                        for (ComposeEvent event : cached) send(session, event);
+                    if (name != null && replayCached(session, name, maxFiles, token)) return;
+                    if (token == null && budget.lowForAnonymous()) {
+                        send(session, ComposeEvent.ErrorEvent.signIn());
                         return;
                     }
                     AtomicReference<ComposeEvent.RepoTree> tree = new AtomicReference<>();
                     List<ComposeEvent> events = new ArrayList<>();
-                    analyzer.analyzeAndStream(repoUrl, maxFiles, userToken, event -> {
+                    GitHubAnalyzerService.Info info = new GitHubAnalyzerService.Info();
+                    analyzer.analyzeAndStream(repoUrl, maxFiles, 0, token, event -> {
                         // Remember finished public analyses so the browser may submit their scores to the ranking.
                         // Private repos are never ranked (their names must not leak).
                         if (event instanceof ComposeEvent.RepoTree t) tree.set(t);
@@ -123,9 +155,9 @@ public class WebSocketConfig implements WebSocketConfigurer {
                             events.add(event);
                         }
                         send(session, event);
-                    });
+                    }, info);
                     synchronized (events) {
-                        cache.put(events, maxFiles);
+                        cache.put(events, maxFiles, info);
                     }
                 });
             }
@@ -139,6 +171,7 @@ public class WebSocketConfig implements WebSocketConfigurer {
                     if (user != null && accounts.canUsePro(user)) {
                         tokens.privateToken(user, req).ifPresent(t -> attributes.put(PRIVATE_TOKEN, t));
                     }
+                    if (user != null) tokens.userToken(user, req).ifPresent(t -> attributes.put(USER_TOKEN, t));
                 }
                 return true;
             }

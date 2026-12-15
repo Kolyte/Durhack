@@ -18,6 +18,7 @@ import { SiteHeader } from './components/SiteHeader';
 import { PricingModal } from './components/PricingModal';
 import { RepoInput } from './components/RepoInput';
 import { Toast } from './components/Toast';
+import { SignInPrompt } from './components/SignInPrompt';
 import { ShopPanel } from './components/ShopPanel';
 import { HistoryPanel } from './components/HistoryPanel';
 import { closeHistory, openHistory } from './state/history';
@@ -46,7 +47,7 @@ import { computeLayout } from './visualization/layouts';
 import { HubLabelLayer } from './visualization/HubLabels';
 
 export default function App() {
-  const { nodes, edges, libraries, meta, phase, status, compose, loadMore } = useComposeStream();
+  const { nodes, edges, libraries, meta, phase, status, compose, loadMore, needsSignIn } = useComposeStream();
   const [mode, setMode] = useState<ViewMode>('city');
   // Trying on or equipping a shop item shows Code City, where skins, buildings and worlds apply.
   const showCity = useStoreSelector(shopStore, (s) => s.showCity);
@@ -367,6 +368,8 @@ export default function App() {
           <Volume2 size={16} /> Click anywhere to turn on the sound
         </div>
       )}
+
+      {needsSignIn && <SignInPrompt message={status} />}
 
       <SiteHeader active="explore" floating onShop={openShop}>
         {/* The landing page has its own big search; the header search appears once a repo is open. */}

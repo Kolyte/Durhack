@@ -115,6 +115,14 @@ public class GitHubTokens {
         return client(principal, request).filter(c -> grantsPrivate(c, request)).map(c -> c.getAccessToken().getTokenValue());
     }
 
+    /**
+     * The signed-in person's own GitHub token (any sign-in, public scope). Reading public repos with it uses their
+     * own GitHub allowance instead of the server's, which is what lets Sonyx grow with its users.
+     */
+    public Optional<String> userToken(Principal principal, HttpServletRequest request) {
+        return client(principal, request).map(c -> c.getAccessToken().getTokenValue());
+    }
+
     /** Forgets the token for this session (access can also be removed on GitHub, see {@link #manageUrl()}). */
     public void disconnect(Principal principal, HttpServletRequest request, HttpServletResponse response) {
         OAuth2AuthorizedClientRepository repo = clients.getIfAvailable();

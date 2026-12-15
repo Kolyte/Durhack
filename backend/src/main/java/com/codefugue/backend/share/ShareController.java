@@ -42,6 +42,7 @@ public class ShareController {
     private final WrappedService wrapped;
     private final AnalysisCache cities;
     private final GitHubAnalyzerService analyzer;
+    private final com.codefugue.backend.github.GitHubBudget budget;
     private final com.codefugue.backend.insight.InsightService insight;
     /** Pull request clips already drawn (repo#number#sha → GIF). */
     private final Map<String, byte[]> clips = java.util.Collections.synchronizedMap(new java.util.LinkedHashMap<>(16, 0.75f, true) {
@@ -56,8 +57,9 @@ public class ShareController {
     static final int MAX_PICTURE_ANALYSES_PER_HOUR = 30;
 
     public ShareController(RankingRepository rankings, WrappedService wrapped, AnalysisCache cities, GitHubAnalyzerService analyzer,
-                           com.codefugue.backend.insight.InsightService insight) {
+                           com.codefugue.backend.insight.InsightService insight, com.codefugue.backend.github.GitHubBudget budget) {
         this.insight = insight;
+        this.budget = budget;
         this.rankings = rankings;
         this.wrapped = wrapped;
         this.cities = cities;
@@ -125,19 +127,21 @@ public class ShareController {
         synchronized (recentStarts) {
             long now = System.currentTimeMillis();
             while (!recentStarts.isEmpty() && now - recentStarts.peekFirst() > 3_600_000) recentStarts.pollFirst();
-            if (recentStarts.size() >= MAX_PICTURE_ANALYSES_PER_HOUR || !analysing.add(repo.toLowerCase(Locale.ROOT))) return;
+            if (recentStarts.size() >= MAX_PICTURE_ANALYSES_PER_HOUR || budget.lowForAnonymous()
+                    || !analysing.add(repo.toLowerCase(Locale.ROOT))) return;
             recentStarts.addLast(now);
         }
         Thread.startVirtualThread(() -> {
             try {
                 java.util.List<ComposeEvent> events = new java.util.ArrayList<>();
-                analyzer.analyzeAndStream("https://github.com/" + repo, GitHubAnalyzerService.MAX_CODE_FILES, null, ev -> {
+                GitHubAnalyzerService.Info info = new GitHubAnalyzerService.Info();
+                analyzer.analyzeAndStream("https://github.com/" + repo, GitHubAnalyzerService.MAX_CODE_FILES, 0, null, ev -> {
                     synchronized (events) {
                         events.add(ev);
                     }
-                });
+                }, info);
                 synchronized (events) {
-                    cities.put(events, GitHubAnalyzerService.MAX_CODE_FILES);
+                    cities.put(events, GitHubAnalyzerService.MAX_CODE_FILES, info);
                 }
             } finally {
                 analysing.remove(repo.toLowerCase(Locale.ROOT));

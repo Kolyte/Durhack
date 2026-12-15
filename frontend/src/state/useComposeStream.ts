@@ -18,6 +18,8 @@ export function useComposeStream() {
   const [meta, setMeta] = useState<RepoMeta | null>(null);
   const [phase, setPhase] = useState<Phase>('idle');
   const [status, setStatus] = useState('Paste a public GitHub repo and press Compose');
+  /** GitHub is busy for signed-out visitors: signing in (free) uses the person's own GitHub allowance. */
+  const [needsSignIn, setNeedsSignIn] = useState(false);
   const wsRef = useRef<WebSocket | null>(null);
   const repoRef = useRef<string | null>(null);
   /** Big repos: how many source files are shown, so "load more" asks for the next stage. */
@@ -35,6 +37,7 @@ export function useComposeStream() {
     wsRef.current?.close();
     repoRef.current = repoUrl;
     nodesRef.current = [];
+    setNeedsSignIn(false);
     setNodes([]);
     setEdges([]);
     setLibraries([]);
@@ -95,6 +98,7 @@ export function useComposeStream() {
         case 'ERROR':
           setPhase('error');
           setStatus(msg.message);
+          setNeedsSignIn(msg.reason === 'sign_in');
           audioEngine.stop();
           break;
       }
@@ -147,6 +151,7 @@ export function useComposeStream() {
         case 'ERROR':
           setPhase('ready');
           setStatus(msg.message);
+          setNeedsSignIn(msg.reason === 'sign_in');
           ws.close();
           break;
         default:
@@ -155,5 +160,5 @@ export function useComposeStream() {
     };
   }, []);
 
-  return { nodes, edges, libraries, meta, phase, status, compose, loadMore };
+  return { nodes, edges, libraries, meta, phase, status, compose, loadMore, needsSignIn };
 }

@@ -429,6 +429,13 @@ Future City and Kingdom use [Kenney's Modular Buildings](https://kenney.nl/asset
 
 **A first visit plays at once.** Without `?repo=`, the page opens on a famous repo the server keeps analysed (`FEATURED_REPOS`, comma-separated; default React, Next.js, VS Code, Linux, CPython, Rust, Deno and Go). They are analysed shortly after start-up and every six hours into an in-memory cache (`AnalysisCache`), which also keeps every public repo someone opened for twelve hours, so the next visitor gets the whole city in one go instead of waiting for GitHub. `GET /api/featured` lists them.
 
+**Serving many people on GitHub's limits.** GitHub allows 5,000 REST requests an hour per token (60 without one), however much traffic Sonyx gets, so Sonyx spends requests as rarely as it can:
+- *Saved cities.* Every finished public analysis is kept in memory and in the database (`analysis_cache`), shared by all visitors and servers, so a popular repo costs GitHub nothing however many people open it. Each one remembers the ETag of the repo's file tree; after 15 minutes the next visitor's request asks GitHub "has this changed?", and an unchanged repo answers 304, which doesn't count against the allowance. Only a changed repo is analysed again (about two requests).
+- *Everyone signed in uses their own allowance.* Analyses, battles, the time-lapse, file history, risky spots and pull requests are read with the signed-in person's own GitHub token, so each new user adds capacity instead of using up the shared one.
+- *The server's token is for signed-out visitors opening new repos.* `GitHubBudget` reads GitHub's `X-RateLimit-*` headers and keeps a reserve (`GITHUB_RESERVE`, default 500 requests, or a fifth of the allowance without a token). Below it, signed-out visitors still get every saved city, and are asked to sign in with GitHub (free) to open a new one; featured-repo refreshes and badge pictures wait too.
+- *Fewer requests per feature.* Risky spots counts a year of commits for 50 files in one GraphQL request (four requests for 200 files, instead of 200).
+- Collecting many people's tokens to get around the limit would break GitHub's terms, so Sonyx doesn't. Set `GITHUB_TOKEN` in production: without it the server has only 60 requests an hour and prepares just the first featured repo.
+
 **Sharing.** `/r/owner/name` links show a preview picture of the repo's actual city (drawn on the server with Java2D from the cached analysis), and the README badge `/badge/owner/name/city.svg` is a small card with the city and "Listen to this repo". A repo nobody has opened yet is analysed in the background the first time its picture is asked for (at most 30 an hour).
 
 **Insight** (free, from GitHub through the backend, cached):

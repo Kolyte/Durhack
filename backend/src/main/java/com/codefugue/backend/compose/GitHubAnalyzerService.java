@@ -3,6 +3,7 @@ package com.codefugue.backend.compose;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import com.codefugue.backend.github.GitHubBudget;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -82,13 +83,45 @@ public class GitHubAnalyzerService {
     /** From GITHUB_TOKEN: an environment variable or a line in backend/.env (see application.properties). */
     private final String githubToken;
 
+    private final GitHubBudget budget;
+
     public GitHubAnalyzerService() {
         this(System.getenv("GITHUB_TOKEN"));
     }
 
+    public GitHubAnalyzerService(String githubToken) {
+        this(githubToken, new GitHubBudget());
+    }
+
     @Autowired
-    public GitHubAnalyzerService(@Value("${GITHUB_TOKEN:}") String githubToken) {
+    public GitHubAnalyzerService(@Value("${GITHUB_TOKEN:}") String githubToken, GitHubBudget budget) {
         this.githubToken = githubToken;
+        this.budget = budget;
+    }
+
+    /** A finished analysis's GitHub details, so the cache can later ask "has this changed?" for free. */
+    public static final class Info {
+        volatile String branch;
+        volatile String treeEtag;
+    }
+
+    /**
+     * True if the repo's file tree is unchanged since {@code etag} (GitHub answers 304, which costs nothing when
+     * the request is authorised). False if it changed. Throws if GitHub can't be asked right now.
+     */
+    public boolean unchanged(String repoName, String branch, String etag, String token) throws Exception {
+        HttpRequest.Builder req = HttpRequest.newBuilder(URI.create("https://api.github.com/repos/" + repoName + "/git/trees/"
+                        + java.net.URLEncoder.encode(branch, java.nio.charset.StandardCharsets.UTF_8) + "?recursive=1"))
+                .timeout(REQUEST_TIMEOUT)
+                .header("User-Agent", "Sonyx")
+                .header("If-None-Match", etag);
+        String auth = token != null && !token.isBlank() ? token : githubToken;
+        if (auth != null && !auth.isBlank()) req.header("Authorization", "Bearer " + auth);
+        HttpResponse<Void> res = http.send(req.build(), HttpResponse.BodyHandlers.discarding());
+        if (token == null || token.isBlank()) budget.record(res.headers());
+        if (res.statusCode() == 304) return true;
+        if (res.statusCode() == 200) return false;
+        throw new RuntimeException("GitHub HTTP " + res.statusCode());
     }
 
     public void analyzeAndStream(String repoUrl, Consumer<ComposeEvent> emit) {
@@ -113,6 +146,11 @@ public class GitHubAnalyzerService {
      *               the next {@code maxCodeFiles} as a {@link ComposeEvent.MoreFiles} event.
      */
     public void analyzeAndStream(String repoUrl, int maxCodeFiles, int offset, String userToken, Consumer<ComposeEvent> emit) {
+        analyzeAndStream(repoUrl, maxCodeFiles, offset, userToken, emit, null);
+    }
+
+    /** @param info filled in with the branch and the tree's ETag (for the cache's free change checks), or null */
+    public void analyzeAndStream(String repoUrl, int maxCodeFiles, int offset, String userToken, Consumer<ComposeEvent> emit, Info info) {
         try {
             String[] parts = parseOwnerRepo(repoUrl);
             String owner = parts[0], repo = parts[1];
@@ -123,8 +161,12 @@ public class GitHubAnalyzerService {
             int stars = meta.path("stargazers_count").asInt(0);
             int bpm = Math.clamp(76 + (int) (Math.log10(stars + 1) * 4), 76, 96);
 
-            JsonNode treeRoot = fetchJson(
-                    "https://api.github.com/repos/" + owner + "/" + repo + "/git/trees/" + branch + "?recursive=1", userToken);
+            HttpResponse<String> treeRes = send("https://api.github.com/repos/" + owner + "/" + repo + "/git/trees/" + branch + "?recursive=1", userToken);
+            JsonNode treeRoot = mapper.readTree(treeRes.body());
+            if (info != null) {
+                info.branch = branch;
+                info.treeEtag = treeRes.headers().firstValue("etag").orElse(null);
+            }
 
             List<JsonNode> code = new ArrayList<>(), config = new ArrayList<>(), docs = new ArrayList<>();
             for (JsonNode item : treeRoot.path("tree")) {
@@ -211,8 +253,9 @@ public class GitHubAnalyzerService {
                         ? "Repository not found. If it's private, connect your private repos (Sonyx Pro)."
                         : "Repository not found, or your GitHub account can't see it."));
             } else if (msg.startsWith("GitHub HTTP 403") || msg.startsWith("GitHub HTTP 429")) {
-                emit.accept(new ComposeEvent.ErrorEvent(
-                        "GitHub's rate limit was reached. Try again in a few minutes."));
+                emit.accept(userToken == null
+                        ? ComposeEvent.ErrorEvent.signIn()
+                        : new ComposeEvent.ErrorEvent("Your GitHub account has used its hourly allowance. Try again in a few minutes."));
             } else if (msg.startsWith("GitHub HTTP 5")) {
                 emit.accept(new ComposeEvent.ErrorEvent("GitHub is having trouble right now. Try again shortly."));
             } else if (msg.startsWith("Use format")) {
@@ -329,6 +372,10 @@ public class GitHubAnalyzerService {
 
     /** The user's token (private repos) wins; otherwise the server's GITHUB_TOKEN for API calls. */
     private String fetchText(String url, String userToken) throws Exception {
+        return send(url, userToken).body();
+    }
+
+    private HttpResponse<String> send(String url, String userToken) throws Exception {
         HttpRequest.Builder req = HttpRequest.newBuilder(URI.create(url))
                 .timeout(REQUEST_TIMEOUT)
                 .header("User-Agent", "Sonyx");
@@ -338,10 +385,12 @@ public class GitHubAnalyzerService {
             req.header("Authorization", "Bearer " + githubToken);
         }
         HttpResponse<String> res = http.send(req.build(), HttpResponse.BodyHandlers.ofString());
+        // Calls on the server's allowance: keep track of how much is left (see GitHubBudget).
+        if ((userToken == null || userToken.isBlank()) && url.contains("api.github.com")) budget.record(res.headers());
         if (res.statusCode() >= 400) {
             throw new RuntimeException("GitHub HTTP " + res.statusCode() + " for " + url);
         }
-        return res.body();
+        return res;
     }
 
     static String[] parseOwnerRepo(String input) {

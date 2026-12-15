@@ -31,6 +31,8 @@ services:
       GITHUB_WEBHOOK_SECRET: ${GITHUB_WEBHOOK_SECRET:-}
       # Famous repos analysed ahead of time; the first opens on a first visit.
       FEATURED_REPOS: ${FEATURED_REPOS:-}
+      # Requests of the server's GitHub allowance kept back for saved-city checks (signed-out visitors are asked to sign in below it).
+      GITHUB_RESERVE: ${GITHUB_RESERVE:-500}
       # GitHub logins that may see the usage numbers (/stats.html).
       ADMIN_LOGINS: ${ADMIN_LOGINS:-}
       APP_BASE_URL: ${APP_BASE_URL:-}

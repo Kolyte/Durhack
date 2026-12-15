@@ -145,6 +145,12 @@ public class InsightService {
         String key = ("churn:" + owner + "/" + repo + ":" + sorted.hashCode()).toLowerCase(Locale.ROOT);
         return cached(key, CHURN_CACHE_MS, token, () -> {
             String since = Instant.now().minus(365, ChronoUnit.DAYS).truncatedTo(ChronoUnit.DAYS).toString();
+            try {
+                return churnGraphql(owner, repo, sorted, since, token);
+            } catch (GitHubApi.GitHubException e) {
+                if (e.status() == 403 || e.status() == 429) throw e;
+                // No token for GraphQL (local development): count with REST, one request per file.
+            }
             Map<String, Integer> out = new ConcurrentHashMap<>();
             Semaphore limiter = new Semaphore(8);
             List<Future<?>> jobs = new ArrayList<>();
@@ -173,6 +179,31 @@ public class InsightService {
             }
             return new LinkedHashMap<>(out);
         });
+    }
+
+    static final int GRAPHQL_BATCH = 50;
+
+    /**
+     * Churn with GraphQL: one request counts the last year's commits for 50 files at once (four requests for 200
+     * files, instead of 200 REST requests).
+     */
+    Map<String, Integer> churnGraphql(String owner, String repo, List<String> paths, String since, String token) throws Exception {
+        Map<String, Integer> out = new LinkedHashMap<>();
+        tools.jackson.databind.json.JsonMapper json = tools.jackson.databind.json.JsonMapper.builder().build();
+        for (int from = 0; from < paths.size(); from += GRAPHQL_BATCH) {
+            List<String> batch = paths.subList(from, Math.min(paths.size(), from + GRAPHQL_BATCH));
+            StringBuilder q = new StringBuilder("query($owner:String!,$name:String!,$since:GitTimestamp!){repository(owner:$owner,name:$name)"
+                    + "{defaultBranchRef{target{... on Commit{");
+            for (int i = 0; i < batch.size(); i++) {
+                q.append("f").append(i).append(":history(path:").append(json.writeValueAsString(batch.get(i)))
+                        .append(",since:$since){totalCount} ");
+            }
+            q.append("}}}}}");
+            JsonNode target = github.graphql(q.toString(), Map.of("owner", owner, "name", repo, "since", since), token)
+                    .path("repository").path("defaultBranchRef").path("target");
+            for (int i = 0; i < batch.size(); i++) out.put(batch.get(i), target.path("f" + i).path("totalCount").asInt(0));
+        }
+        return out;
     }
 
     /** Open pull requests, newest first. */

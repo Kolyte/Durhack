@@ -25,7 +25,10 @@ public class HistoryController {
     private final AccountService accounts;
     private final GitHubTokens tokens;
 
-    public HistoryController(HistoryService history, AccountService accounts, GitHubTokens tokens) {
+    private final com.codefugue.backend.github.GitHubBudget budget;
+
+    public HistoryController(HistoryService history, AccountService accounts, GitHubTokens tokens, com.codefugue.backend.github.GitHubBudget budget) {
+        this.budget = budget;
         this.history = history;
         this.accounts = accounts;
         this.tokens = tokens;
@@ -46,8 +49,14 @@ public class HistoryController {
         if (sinceDays != null && !accounts.canUsePro(principal)) {
             return ResponseEntity.status(402).body(Map.of("error", "pro", "message", "The weekly clip is part of Sonyx Pro"));
         }
+        // Private: the Pro user's private token. Public: the signed-in person's own GitHub allowance, if any.
         String token = Boolean.TRUE.equals(body.privateRepo()) && accounts.canUsePro(principal)
-                ? tokens.privateToken(principal, http).orElse(null) : null;
+                ? tokens.privateToken(principal, http).orElse(null)
+                : principal == null ? null : tokens.userToken(principal, http).orElse(null);
+        if (token == null && budget.lowForAnonymous()) {
+            return ResponseEntity.status(429).body(Map.of("error", "sign_in",
+                    "message", "Lots of people are using Sonyx right now. Sign in with GitHub (free) to watch it grow straight away."));
+        }
         try {
             return ResponseEntity.ok(history.timeline(ref.owner(), ref.name(), paths, points, token, sinceDays));
         } catch (GitHubApi.GitHubException e) {

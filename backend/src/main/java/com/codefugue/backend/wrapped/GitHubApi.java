@@ -16,6 +16,14 @@ public interface GitHubApi {
         return new Page(get(path), null);
     }
 
+    /**
+     * A GraphQL query (POST https://api.github.com/graphql) with the user's token, else the server's. GraphQL has
+     * its own allowance and lets one request ask for many things at once.
+     */
+    default JsonNode graphql(String query, java.util.Map<String, Object> variables, String userToken) throws Exception {
+        throw new GitHubException(501, "GraphQL not available");
+    }
+
     class GitHubException extends RuntimeException {
         private final int status;
 

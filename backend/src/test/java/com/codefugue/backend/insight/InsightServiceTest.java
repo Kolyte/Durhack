@@ -80,4 +80,33 @@ class InsightServiceTest {
         assertEquals("Add a", pr.get("title"));
         assertEquals(1, ((List<?>) pr.get("files")).size());
     }
+
+    @Test
+    void churnAsksGraphqlForFiftyFilesAtATime() throws Exception {
+        java.util.List<String> queries = new java.util.ArrayList<>();
+        GitHubApi api = new GitHubApi() {
+            @Override
+            public JsonNode get(String path) {
+                throw new GitHubException(500, "REST should not be used");
+            }
+
+            @Override
+            public JsonNode graphql(String query, Map<String, Object> variables, String token) {
+                queries.add(query);
+                StringBuilder target = new StringBuilder("{");
+                int n = query.split("history\\(").length - 1;
+                for (int i = 0; i < n; i++) target.append(i > 0 ? "," : "").append("\"f").append(i).append("\":{\"totalCount\":").append(i + 1).append("}");
+                target.append("}");
+                return JSON.readTree("{\"repository\":{\"defaultBranchRef\":{\"target\":" + target + "}}}");
+            }
+        };
+        java.util.List<String> paths = new java.util.ArrayList<>();
+        for (int i = 0; i < 120; i++) paths.add(String.format("src/f%03d.ts", i));
+        Map<String, Integer> churn = new InsightService(api).churn("o", "r", paths, null);
+        assertEquals(3, queries.size());
+        assertEquals(120, churn.size());
+        assertEquals(1, churn.get("src/f000.ts"));
+        assertEquals(2, churn.get("src/f051.ts"));
+        assertTrue(queries.getFirst().contains("history(path:\"src/f000.ts\""));
+    }
 }

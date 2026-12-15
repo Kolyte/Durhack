@@ -54,4 +54,34 @@ class AnalysisCacheTest {
     void featuredListIgnoresJunk() {
         assertEquals(List.of("a/b", "c/d.js"), FeaturedRepos.parse(" a/b, nope, c/d.js ,a/b"));
     }
+
+    @Test
+    void savedCitiesSurviveTheTripThroughTheDatabaseFormat() {
+        AnalysisCache cache = new AnalysisCache();
+        List<ComposeEvent> events = finished(false);
+        List<ComposeEvent> back = cache.parse(cache.serialise(events));
+        assertEquals(events, back);
+    }
+
+    @Test
+    void oldCitiesAreCheckedWithGitHubAndConfirmed() throws Exception {
+        AnalysisCache cache = new AnalysisCache(1);
+        GitHubAnalyzerService.Info info = new GitHubAnalyzerService.Info();
+        info.branch = "main";
+        info.treeEtag = "W/\"abc\"";
+        cache.put(finished(false), 48, info);
+        Thread.sleep(5);
+        var entry = cache.lookup("acme/rocket", 48).orElseThrow();
+        assertTrue(cache.needsCheck(entry));
+        assertEquals("W/\"abc\"", entry.etag());
+        assertTrue(cache.get("acme/rocket", 48).isEmpty());
+        cache.confirm("acme/rocket", 48);
+        assertTrue(cache.get("acme/rocket", 48).isPresent());
+    }
+
+    @Test
+    void signInErrorsSayWhy() {
+        assertEquals("sign_in", ComposeEvent.ErrorEvent.signIn().reason());
+        assertEquals(null, new ComposeEvent.ErrorEvent("boom").reason());
+    }
 }
