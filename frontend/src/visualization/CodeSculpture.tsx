@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { PerformanceMonitor } from '@react-three/drei';
-import { Bloom, EffectComposer, Vignette } from '@react-three/postprocessing';
+import { Bloom, EffectComposer, N8AO, Vignette } from '@react-three/postprocessing';
 import * as THREE from 'three';
 import type { RepoModel } from '../model/repoModel';
 import type { MetricOverlay, ViewMode } from '../types';
@@ -21,10 +21,15 @@ import { historyStore } from '../state/history';
 import { useStoreSelector } from '../state/store';
 import { ShootingStars } from './ShootingStars';
 import { LabelProjector } from './HubLabels';
+import { NowPlayingProjector } from '../components/NowPlaying';
+import { LibraryMoons } from './shapes/LibraryMoons';
+import { TreeFoliage } from './shapes/TreeFoliage';
+import type { Manifest } from '../types';
 import type { CityPlan, Layout } from './layouts';
 import { metricValue, PALETTE, rampColor, ROLE_TINT } from './palette';
 import { DependencyCable } from './shapes/DependencyCable';
 import { DirectoryHub } from './shapes/DirectoryHub';
+import { setFacadeAnisotropy } from './shapes/realistic';
 import { FileShape } from './shapes/FileShape';
 import { TreeBranches } from './shapes/TreeBranches';
 
@@ -36,6 +41,8 @@ interface Props {
   selectedId: string | null;
   activeGroup: string | null;
   tour: TourState;
+  /** Package manifests' libraries (moons in the galaxy). */
+  libraries?: Manifest[];
   onSelect: (id: string | null) => void;
   onHover: (id: string | null, x: number, y: number) => void;
   onTourInterrupt: () => void;
@@ -138,7 +145,7 @@ function ShaderWarmup({ token }: { token: string }) {
   return null;
 }
 
-export function CodeSculpture({ model, layout, mode, overlay, selectedId, activeGroup, tour, onSelect, onHover, onTourInterrupt, cityPlan }: Props) {
+export function CodeSculpture({ model, layout, mode, overlay, selectedId, activeGroup, tour, libraries, onSelect, onHover, onTourInterrupt, cityPlan }: Props) {
   const selected = selectedId ? model.files.get(selectedId) : undefined;
   const related = useMemo(
     () => new Set(selected ? [...selected.deps, ...selected.dependents] : []),
@@ -179,13 +186,16 @@ export function CodeSculpture({ model, layout, mode, overlay, selectedId, active
       // anti-aliasing, so the default framebuffer doesn't need its own.
       dpr={Math.min(DPR_STEPS[step], Math.max(1, deviceDpr))}
       gl={{ antialias: false, powerPreference: 'high-performance' }}
-      onCreated={({ gl }) => {
+      onCreated={({ gl, scene }) => {
         // Querying shader logs forces the driver to finish compiling synchronously; skip it in production.
         gl.debug.checkShaderErrors = import.meta.env.DEV;
+        // Buildings under construction are cut by a per-file clipping plane (see FileShape).
+        gl.localClippingEnabled = true;
         // Development only: expose the renderer so performance scripts can read draw-call counts.
-        if (import.meta.env.DEV) (window as unknown as { __sonyxGl?: THREE.WebGLRenderer }).__sonyxGl = gl;
+        if (import.meta.env.DEV) Object.assign(window, { __sonyxGl: gl, __sonyxScene: scene });
         // Sharp building windows at grazing angles (the usual phone viewing angle).
         getWindowTexture().anisotropy = Math.min(8, gl.capabilities.getMaxAnisotropy());
+        setFacadeAnisotropy(Math.min(8, gl.capabilities.getMaxAnisotropy()));
       }}
       onPointerMissed={() => onSelect(null)}
       style={{ background: bg }}
@@ -220,6 +230,7 @@ export function CodeSculpture({ model, layout, mode, overlay, selectedId, active
       <TreeWorld visible={mode === 'tree'} radius={settle(layout.mode === 'tree' ? layout.radius : 10)} height={settle(layout.mode === 'tree' ? layout.center[1] * 2 : 8)} lowPower={LOW_POWER} />
       {/* Always mounted (one hidden twig outside the tree view) so the bark shader stays compiled. */}
       <TreeBranches key={mode === 'tree' ? layout.branches.length : 0} branches={mode === 'tree' ? layout.branches : WARM_BRANCH} visible={mode === 'tree'} />
+      <TreeFoliage branches={mode === 'tree' ? layout.branches : WARM_BRANCH} visible={mode === 'tree'} />
       <ShaderWarmup token={`${model.files.size}-${model.groups.length}`} />
 
       {model.groups.map((g) => {
@@ -239,8 +250,12 @@ export function CodeSculpture({ model, layout, mode, overlay, selectedId, active
         const l = layout.files.get(f.id);
         const c = colors.get(f.id);
         if (!l || !c) return null;
+        // During the tour, everything outside the folder being visited steps back, so the eye goes
+        // to the stop the caption is talking about.
         const emphasis = !selected
-          ? 'normal'
+          ? tour === 'running' && activeGroup && f.group !== activeGroup
+            ? 'dim'
+            : 'normal'
           : f.id === selected.id
             ? 'selected'
             : related.has(f.id)
@@ -278,8 +293,21 @@ export function CodeSculpture({ model, layout, mode, overlay, selectedId, active
       })}
 
       <LabelProjector layout={layout} mode={mode} />
+      <NowPlayingProjector />
+      <LibraryMoons libraries={libraries ?? []} mode={mode} />
       <CameraRig layout={layout} tour={tour} selectedId={selectedId} onInterrupt={onTourInterrupt} />
       <EffectComposer multisampling={MSAA}>
+        {/* Ambient occlusion: soft contact shadows where buildings meet the ground and under ledges.
+            Kept mounted and only switched off outside the city, so changing view never recompiles. */}
+        <N8AO
+          enabled={city}
+          halfRes={LOW_POWER || step < MAX_STEP}
+          quality={LOW_POWER ? 'performance' : 'low'}
+          aoRadius={1.2}
+          distanceFalloff={0.6}
+          intensity={2.4}
+          color="#000000"
+        />
         <Bloom intensity={0.75} luminanceThreshold={0.55} luminanceSmoothing={0.3} mipmapBlur />
         <Vignette offset={0.25} darkness={0.65} />
       </EffectComposer>

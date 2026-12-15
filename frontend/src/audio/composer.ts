@@ -13,7 +13,7 @@
 import type { CodeDna } from '../model/codeDna';
 import type { FileInfo, RepoModel } from '../model/repoModel';
 import { CHORDS, chordPcs, pc, scaleRange, type Chord } from './theory';
-import type { MusicPreset, VoiceId } from './presets';
+import { voiceName, type MusicPreset, type VoiceId } from './presets';
 
 export const LEAD_LOW = 62; // D4
 export const LEAD_HIGH = 81; // A5
@@ -324,7 +324,7 @@ export function describeFile(file: FileInfo, preset: MusicPreset, groupIndex: nu
   const durName = dur <= 2 ? 'short eighth notes' : dur === 3 ? 'dotted eighths' : dur === 4 ? 'quarter notes' : 'long, held notes';
   const cx = complexityLevel(file.complexity);
   const lines = [
-    `Played by the ${voiceForGroup(preset, groupIndex, variant)} voice, the instrument of its directory (it changes on each loop of the tour).`,
+    `Played on ${voiceName(preset.id, voiceForGroup(preset, groupIndex, variant))}, the instrument of its folder (it changes on each loop of the tour).`,
     `${file.loc} lines → ${durName}.`,
     cx < 0.3
       ? `Complexity ${file.complexity} → calm, stepwise melody.`

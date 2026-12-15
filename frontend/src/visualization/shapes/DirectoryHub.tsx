@@ -8,6 +8,7 @@ import type { HubLayout } from '../layouts';
 import { PALETTE } from '../palette';
 import { liveHubPositions, pulses, readDecay } from '../pulseBus';
 import { createCoronaMaterial } from './glow';
+import { sunTexture } from './planets';
 
 const HUB_COLORS = [PALETTE.teal, PALETTE.lavender, PALETTE.cyan, PALETTE.pink];
 
@@ -27,6 +28,7 @@ export const DirectoryHub = memo(function DirectoryHub({
   const glow = useRef<THREE.MeshStandardMaterial>(null);
   const starGlow = useRef<THREE.MeshStandardMaterial>(null);
   const halo = useRef<THREE.MeshBasicMaterial>(null);
+  const sphere = useRef<THREE.Mesh>(null);
 
   const pos = useRef(new THREE.Vector3(...layout.pos));
   const target = useRef(new THREE.Vector3());
@@ -37,6 +39,8 @@ export const DirectoryHub = memo(function DirectoryHub({
     target.current.set(...layout.pos);
     pos.current.lerp(target.current, 1 - Math.exp(-delta * 2.5));
     ref.current?.position.copy(pos.current);
+    // Suns turn slowly, so their surface moves.
+    if (sphere.current) sphere.current.rotation.y += delta * 0.05;
     liveHubPositions.set(group.key, [pos.current.x, pos.current.y, pos.current.z]);
 
     const chord = readDecay(pulses.hub, group.key, delta, 1.2);
@@ -62,9 +66,10 @@ export const DirectoryHub = memo(function DirectoryHub({
         </mesh>
       </group>
       <group visible={!city}>
-        <mesh>
+        <mesh ref={sphere}>
           <sphereGeometry args={[layout.width, 32, 24]} />
-          <meshStandardMaterial ref={starGlow} color={color} emissive={color} emissiveIntensity={0.5} toneMapped={false} />
+          {/* The sun's real surface (granulation, spots), glowing in the folder's colour. */}
+          <meshStandardMaterial ref={starGlow} color={color} emissive={color} emissiveMap={sunTexture()} emissiveIntensity={0.5} toneMapped={false} />
         </mesh>
         <mesh>
           <sphereGeometry args={[layout.width * (mode === 'tree' ? 1.8 : 2.4), 24, 16]} />

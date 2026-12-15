@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowRight, FileSearch, Github, Keyboard, Loader2, Lock, Search } from 'lucide-react';
+import { ArrowRight, CircleHelp, FileSearch, Github, Loader2, Lock, Search } from 'lucide-react';
 import type { Phase } from '../state/useComposeStream';
 import { accountStore, connectPrivateRepos, openPricing, signIn } from '../state/account';
 import { useStore } from '../state/store';
@@ -122,8 +122,8 @@ export function RepoInput({
           </button>
         )}
         {onHelp && (
-          <button type="button" className="btn btn--icon repo-form__tool repo-form__help" onClick={onHelp} title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">
-            <Keyboard size={16} />
+          <button type="button" className="btn btn--icon repo-form__tool repo-form__help" onClick={onHelp} title="How to read this (?)" aria-label="How to read this">
+            <CircleHelp size={16} />
           </button>
         )}
       </form>

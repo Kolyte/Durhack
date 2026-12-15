@@ -1,0 +1,2 @@
+Bark: ambientCG Bark014 (https://ambientcg.com), CC0 1.0. Resized to 512 px.
+Foliage (../models/bough.glb): generated once with EZ-Tree by Dan Greenheck (https://github.com/dgreenheck/ez-tree, MIT), including its leaf texture.

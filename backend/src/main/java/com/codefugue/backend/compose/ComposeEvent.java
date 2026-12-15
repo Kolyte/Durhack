@@ -38,6 +38,18 @@ public sealed interface ComposeEvent {
         }
     }
 
+    /**
+     * The libraries a manifest file (package.json, pom.xml…) declares, shown as moons in the galaxy.
+     *
+     * @param fileId the manifest's node id
+     */
+    record Dependencies(String type, String fileId, String ecosystem, List<String> dependencies, List<String> devDependencies)
+            implements ComposeEvent {
+        public Dependencies(String fileId, String ecosystem, List<String> dependencies, List<String> devDependencies) {
+            this("DEPENDENCIES", fileId, ecosystem, dependencies, devDependencies);
+        }
+    }
+
     record CompositionReady(String type, int totalAnalyzed) implements ComposeEvent {
         public CompositionReady(int totalAnalyzed) {
             this("COMPOSITION_READY", totalAnalyzed);

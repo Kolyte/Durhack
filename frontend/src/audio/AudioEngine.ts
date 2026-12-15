@@ -61,6 +61,14 @@ export interface EngineState {
 // It must be set before any Tone node is created.
 Tone.setContext(new Tone.Context({ latencyHint: 'playback', lookAhead: 0.2 }));
 
+/** The file whose note is sounding now (and the linked file it came from), for the "now playing" caption. */
+export interface NowPlaying {
+  fileId: string | null;
+  fromId: string | null;
+  voice: VoiceId | null;
+}
+export const nowPlayingStore = createStore<NowPlaying>({ fileId: null, fromId: null, voice: null });
+
 export const engineStore = createStore<EngineState>({
   preset: 'ambient',
   volume: 0.8,
@@ -559,6 +567,7 @@ class AudioEngine {
         draw.schedule(() => {
           pulseNode(n.fileId, 1);
           playhead.focusFileId = n.fileId;
+          nowPlayingStore.set({ fileId: n.fileId, fromId: n.fromFileId, voice: voiceForGroup(preset, groupIdx, this.variant, this.rotation) });
           if (n.fromFileId) travelEdge(n.fromFileId, n.fileId, Math.max(250, (nextStep - n.step) * six * 1000));
         }, t);
       });
@@ -746,7 +755,10 @@ class AudioEngine {
     voice.filter.frequency.linearRampToValueAtTime(voice.baseCutoff * (0.8 + complexityLevel(file.complexity) * 0.7), t0 + 0.03);
     notes.forEach((n) => {
       voice.synth.triggerAttackRelease(midiToNote(n.midi), n.dur * six, t0 + n.step * six, n.velocity);
-      Tone.getDraw().schedule(() => pulseNode(file.id, 1), t0 + n.step * six);
+      Tone.getDraw().schedule(() => {
+        pulseNode(file.id, 1);
+        nowPlayingStore.set({ fileId: file.id, fromId: null, voice: voiceForGroup(preset, groupIdx, this.variant, this.rotation) });
+      }, t0 + n.step * six);
     });
     if (file.concurrency > 0) {
       arpNotes(this.currentChord, true, 6).forEach((m, i) =>

@@ -8,7 +8,14 @@ import { toast } from './account';
  * Pipeline: the WebGL canvas → a hidden <video> → a 2D canvas where a small Sonyx watermark is added →
  * MediaRecorder, together with the audio tapped from Tone's master output. The page's UI panels are not
  * in the clip, only the scene.
+ *
+ * Everyone can record. Free clips are 720p, 15 s, with a "Made with Sonyx" watermark (every shared
+ * clip advertises the site). Pro clips are 1080p, up to 30 s, and have no watermark.
  */
+export const CLIP = {
+  free: { long: 1280, seconds: 15, bitrate: 5_000_000 },
+  pro: { long: 1920, seconds: 30, bitrate: 10_000_000 },
+} as const;
 export const recorderStore = createStore<{ state: 'idle' | 'recording' | 'saving'; elapsed: number; length: number }>({
   state: 'idle',
   elapsed: 0,
@@ -37,7 +44,9 @@ export function stopRecording() {
   stopRequested = true;
 }
 
-export async function recordClip(repoName: string, seconds = 15) {
+export async function recordClip(repoName: string, pro: boolean) {
+  const plan = pro ? CLIP.pro : CLIP.free;
+  const seconds = plan.seconds;
   if (recorderStore.get().state !== 'idle') return;
   const gl = document.querySelector<HTMLCanvasElement>('.app canvas');
   if (!gl || !canRecord()) {
@@ -47,8 +56,8 @@ export async function recordClip(repoName: string, seconds = 15) {
   stopRequested = false;
   recorderStore.set({ state: 'recording', elapsed: 0, length: seconds });
 
-  // Output size: the scene's aspect, capped at 1080 px on the long side.
-  const scale = Math.min(1, 1080 / Math.max(gl.width, gl.height));
+  // Output size: the scene's aspect, capped on the long side (720p free, 1080p Pro).
+  const scale = Math.min(1, plan.long / Math.max(gl.width, gl.height));
   const out = document.createElement('canvas');
   out.width = Math.round((gl.width * scale) / 2) * 2;
   out.height = Math.round((gl.height * scale) / 2) * 2;
@@ -73,7 +82,7 @@ export async function recordClip(repoName: string, seconds = 15) {
   const stream = out.captureStream(30);
   audioDest?.stream.getAudioTracks().forEach((t) => stream.addTrack(t));
   const { mime, ext } = pickMime();
-  const recorder = new MediaRecorder(stream, { ...(mime ? { mimeType: mime } : {}), videoBitsPerSecond: 8_000_000 });
+  const recorder = new MediaRecorder(stream, { ...(mime ? { mimeType: mime } : {}), videoBitsPerSecond: plan.bitrate });
   const chunks: Blob[] = [];
   recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
 
@@ -81,7 +90,7 @@ export async function recordClip(repoName: string, seconds = 15) {
   let raf = 0;
   const draw = () => {
     ctx.drawImage(video, 0, 0, out.width, out.height);
-    watermark(ctx, out.width, out.height, repoName);
+    if (!pro) watermark(ctx, out.width, out.height, repoName);
     const elapsed = (performance.now() - started) / 1000;
     recorderStore.set({ elapsed });
     if (elapsed >= seconds || stopRequested) {
@@ -109,6 +118,7 @@ export async function recordClip(repoName: string, seconds = 15) {
   const file = `sonyx-${repoName.replace(/[^a-z0-9]+/gi, '-')}.${ext}`;
   await deliver(blob, file, repoName);
   recorderStore.set({ state: 'idle', elapsed: 0 });
+  if (!pro) setTimeout(() => toast('Pro clips are 1080p, up to 30 s, with no watermark'), 4500);
 }
 
 /** Share sheet on phones (straight to TikTok/Instagram/etc.), download elsewhere. */
@@ -130,20 +140,31 @@ async function deliver(blob: Blob, name: string, repoName: string) {
   toast('Clip saved to your downloads');
 }
 
+/** Free clips: "Made with Sonyx" and the site's address, large enough to read on a phone feed. */
 function watermark(ctx: CanvasRenderingContext2D, w: number, h: number, repoName: string) {
-  const s = Math.max(12, Math.round(Math.min(w, h) / 34));
+  const s = Math.max(14, Math.round(Math.min(w, h) / 22));
   ctx.save();
-  ctx.font = `700 ${s}px Inter, system-ui, sans-serif`;
-  const label = `Sonyx · ${repoName}`;
-  const tw = ctx.measureText(label).width;
+  ctx.font = `800 ${s}px Inter, system-ui, sans-serif`;
+  const title = 'Made with Sonyx';
+  const sub = `${location.host || 'sonyx'} · ${repoName}`;
+  const tw = ctx.measureText(title).width;
+  ctx.font = `600 ${Math.round(s * 0.55)}px Inter, system-ui, sans-serif`;
+  const sw = ctx.measureText(sub).width;
   const pad = s * 0.6;
-  const x = pad * 1.5;
-  const y = h - pad * 1.5;
-  ctx.fillStyle = 'rgba(6, 9, 20, 0.55)';
+  const boxW = Math.max(tw, sw) + pad * 2;
+  const boxH = s * 1.75 + pad * 1.2;
+  const x = (w - boxW) / 2;
+  const y = h - boxH - pad * 2;
+  ctx.fillStyle = 'rgba(6, 9, 20, 0.6)';
   ctx.beginPath();
-  ctx.roundRect(x - pad, y - s - pad * 0.4, tw + pad * 2, s + pad * 1.3, s * 0.6);
+  ctx.roundRect(x, y, boxW, boxH, s * 0.5);
   ctx.fill();
-  ctx.fillStyle = '#e2e8f0';
-  ctx.fillText(label, x, y);
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = `800 ${s}px Inter, system-ui, sans-serif`;
+  ctx.fillText(title, w / 2, y + pad + s * 0.85);
+  ctx.fillStyle = '#c4b5fd';
+  ctx.font = `600 ${Math.round(s * 0.55)}px Inter, system-ui, sans-serif`;
+  ctx.fillText(sub, w / 2, y + pad + s * 1.6);
   ctx.restore();
 }

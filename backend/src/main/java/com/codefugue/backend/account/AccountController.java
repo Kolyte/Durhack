@@ -48,6 +48,10 @@ public class AccountController {
             out.put("currentPeriodEnd", u.currentPeriodEnd() == null ? null : u.currentPeriodEnd().toString());
             out.put("hasBillingAccount", u.stripeCustomerId() != null);
             out.put("privateRepos", tokens.privateConnected(principal, request));
+            // GitHub App: people pick exactly which repositories Sonyx may read (read-only).
+            out.put("privateReposMode", tokens.appMode() ? "app" : "oauth");
+            out.put("privateConnectUrl", tokens.connectUrl());
+            out.put("privateManageUrl", tokens.manageUrl());
         });
         return out;
     }

@@ -2041,3 +2041,223 @@ kbd { font: 11px var(--mono); padding: 1px 6px; border: 1px solid var(--border-s
 @media (max-width: 760px), (max-height: 520px) {
   .first-hint { bottom: calc(var(--safe-b, 8px) + 130px); flex-wrap: wrap; white-space: normal; width: calc(100% - 24px); gap: 8px 14px; }
 }
+
+/* ───────── narration: tour captions, now playing, how to read ───────── */
+
+.tour-guide__tools {
+  display: inline-flex;
+  gap: 4px;
+}
+.tour-guide__tools .btn.is-on {
+  color: var(--accent, #2dd4bf);
+}
+.tour-guide__caption {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.tour-guide__caption p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text);
+}
+.tour-guide__caption p + p {
+  color: var(--muted);
+}
+.tour-guide__more {
+  all: unset;
+  cursor: pointer;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--text);
+}
+.tour-guide__more span {
+  color: var(--accent, #2dd4bf);
+  font-weight: 600;
+  margin-left: 4px;
+}
+.tour-guide__count {
+  flex: 1;
+  text-align: center;
+  font-size: 12px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Tag over the file whose note is playing */
+.now-tag {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  will-change: transform;
+  font: 600 12px var(--sans);
+  color: #e0fbff;
+  background: rgba(6, 9, 20, 0.8);
+  border: 1px solid rgba(125, 211, 252, 0.55);
+  box-shadow: 0 0 14px rgba(125, 211, 252, 0.35);
+  padding: 3px 9px;
+  border-radius: 999px;
+  white-space: nowrap;
+  transition: opacity 0.25s;
+}
+
+/* One line: what you're hearing */
+.now-caption {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--below-header) + 4px);
+  transform: translateX(-50%);
+  z-index: 5;
+  margin: 0;
+  /* Fits between the left panels and the tour card. */
+  max-width: max(280px, min(560px, calc(100% - 740px)));
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(6, 9, 20, 0.72);
+  border: 1px solid var(--border);
+  font-size: 13px;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+
+/* How to read this */
+.howto {
+  width: min(560px, 100%);
+}
+.howto__lead {
+  margin: 0 0 12px;
+  color: var(--muted);
+}
+.howto__rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.howto__rows li {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.howto__icon {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  background: rgba(148, 163, 184, 0.1);
+  color: var(--accent, #2dd4bf);
+}
+.howto__icon svg {
+  width: 22px;
+  height: 22px;
+}
+.howto__actions {
+  margin-top: 16px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 900px) {
+  .tour-guide--compact {
+    position: absolute;
+    top: auto;
+    left: 8px;
+    right: 8px;
+    bottom: calc(var(--safe-b, 0px) + 132px);
+    width: auto;
+    z-index: 14;
+  }
+  .now-caption {
+    max-width: calc(100% - 24px);
+    top: auto;
+    bottom: calc(var(--safe-b, 0px) + 138px);
+    font-size: 12px;
+  }
+  .tour-guide--compact ~ .now-caption,
+  .app:has(.tour-guide--compact) .now-caption {
+    display: none;
+  }
+}
+
+/* Music panel: which instrument each folder plays on */
+.dock__row--voices .chips {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.voice-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  font-size: 12px;
+  white-space: nowrap;
+  transition: border-color 0.3s, background 0.3s;
+}
+.voice-chip__folder {
+  color: var(--muted);
+}
+.voice-chip__voice {
+  color: var(--text);
+  font-weight: 600;
+}
+.voice-chip.is-on {
+  border-color: var(--accent);
+  background: rgba(45, 212, 191, 0.1);
+}
+
+/* Libraries: in the inspector, and the hover tag on a library moon */
+.libs {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.libs__item {
+  font: 500 12px var(--mono, ui-monospace, monospace);
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(148, 163, 184, 0.12);
+  color: var(--text);
+}
+.libs__item--dev {
+  color: var(--muted);
+  background: transparent;
+  border: 1px dashed var(--border);
+}
+.lib-tag {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  border-color: rgba(203, 213, 225, 0.5);
+  box-shadow: none;
+}
+.lib-tag__kind {
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--muted);
+}

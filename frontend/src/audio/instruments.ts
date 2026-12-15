@@ -1,5 +1,5 @@
 import * as Tone from 'tone';
-import { presetVoices, type MusicPreset, type VoiceId } from './presets';
+import { ACOUSTIC_PRESETS, presetVoices, type MusicPreset, type VoiceId } from './presets';
 
 export interface Buses {
   pad: Tone.Volume;
@@ -9,10 +9,60 @@ export interface Buses {
   drums: Tone.Volume;
 }
 
+/** What the engine needs from a lead instrument (a synth, or recorded samples with a synth fallback). */
+export interface LeadSynth {
+  triggerAttackRelease(note: string, duration: number, time?: number, velocity?: number): unknown;
+  releaseAll(time?: number): unknown;
+}
+
 export interface LeadVoice {
-  synth: Tone.PolySynth;
+  synth: LeadSynth;
   filter: Tone.Filter;
   baseCutoff: number;
+}
+
+/**
+ * Lead voices played by recorded instruments in the calmer presets (CC BY 3.0, see
+ * public/audio/samples/LICENSE.txt).
+ * Each is a few notes, trimmed to 2.8 s; Tone's Sampler repitches between them. The synth version of
+ * the voice plays until the samples have loaded, so the music never waits for the download.
+ */
+const SAMPLED: Partial<Record<VoiceId, { dir: string; notes: string[]; volume: number; cutoff: number }>> = {
+  keys: { dir: 'piano', notes: ['C4', 'Ds4', 'Fs4', 'A4', 'C5', 'Ds5', 'Fs5', 'A5', 'C6'], volume: -4, cutoff: 6000 },
+  glass: { dir: 'harp', notes: ['B3', 'D4', 'F4', 'A4', 'C5', 'E5', 'G5', 'B5'], volume: -13, cutoff: 6500 },
+  mallet: { dir: 'xylophone', notes: ['G4', 'C5', 'G5', 'C6', 'G6'], volume: -16, cutoff: 7000 },
+  flute: { dir: 'flute', notes: ['C4', 'E4', 'A4', 'C5', 'E5', 'A5', 'C6'], volume: -15, cutoff: 5500 },
+  organ: { dir: 'harmonium', notes: ['C4', 'E4', 'G4', 'A4', 'C5', 'D5'], volume: -17, cutoff: 4500 },
+  pluck: { dir: 'guitar-nylon', notes: ['Cs4', 'E4', 'Gs4', 'B4', 'Cs5', 'E5', 'Fs5', 'A5'], volume: -12, cutoff: 6000 },
+};
+
+/** Swaps a synth voice for recorded samples once they've loaded (into the same filter, so brightness still follows complexity). */
+function withSamples(id: VoiceId, voice: LeadVoice, own: Own): LeadVoice {
+  const spec = SAMPLED[id];
+  if (!spec) return voice;
+  const fallback = voice.synth;
+  let ready = false;
+  const urls = Object.fromEntries(spec.notes.map((n) => [n.replace('s', '#'), `${n}.mp3`]));
+  const sampler = own(
+    new Tone.Sampler({
+      urls,
+      baseUrl: `${import.meta.env.BASE_URL}audio/samples/${spec.dir}/`,
+      release: 0.8,
+      onload: () => {
+        ready = true;
+        voice.baseCutoff = spec.cutoff;
+      },
+      onerror: () => undefined, // keep the synth
+    }),
+  );
+  sampler.volume.value = spec.volume;
+  sampler.connect(voice.filter);
+  voice.synth = {
+    triggerAttackRelease: (note, duration, time, velocity) =>
+      ready ? sampler.triggerAttackRelease(note, duration, time, velocity) : fallback.triggerAttackRelease(note, duration, time, velocity),
+    releaseAll: (time) => (ready ? sampler.releaseAll(time) : fallback.releaseAll(time)),
+  };
+  return voice;
 }
 
 export interface Rack {
@@ -170,7 +220,12 @@ export function buildRack(preset: MusicPreset, buses: Buses): Rack {
   pad.volume.value = preset.pad.volume + 3; // single oscillator per note is quieter than the old detuned stack
 
   const leads: Rack['leads'] = {};
-  for (const id of presetVoices(preset)) leads[id] = buildVoice(id, buses.lead, own);
+  // The calmer presets use recorded instruments; the electronic ones keep their synths.
+  const acoustic = ACOUSTIC_PRESETS.includes(preset.id);
+  for (const id of presetVoices(preset)) {
+    const voice = buildVoice(id, buses.lead, own);
+    leads[id] = acoustic ? withSamples(id, voice, own) : voice;
+  }
 
   const arpFilter = own(new Tone.Filter(1100, 'lowpass', -24)).connect(buses.arp);
   const arp = own(

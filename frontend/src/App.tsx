@@ -27,6 +27,10 @@ import { RecordingIndicator } from './components/RecordButton';
 import { initShop, openShop, shopStore } from './state/shop';
 import { initAccount } from './state/account';
 import { TourGuide } from './components/TourGuide';
+import { HowToRead } from './components/HowToRead';
+import { seenHowTo } from './state/howto';
+import { NowPlayingCaption, NowPlayingTag } from './components/NowPlaying';
+import { LibraryTag } from './visualization/shapes/LibraryMoons';
 import { ViewControls } from './components/ViewControls';
 import { computeCodeDna } from './model/codeDna';
 import { buildRepoModel } from './model/repoModel';
@@ -40,7 +44,7 @@ import { computeLayout } from './visualization/layouts';
 import { HubLabelLayer } from './visualization/HubLabels';
 
 export default function App() {
-  const { nodes, edges, meta, phase, status, compose } = useComposeStream();
+  const { nodes, edges, libraries, meta, phase, status, compose } = useComposeStream();
   const [mode, setMode] = useState<ViewMode>('city');
   // Trying on or equipping a shop item shows Code City, where skins, buildings and worlds apply.
   const showCity = useStoreSelector(shopStore, (s) => s.showCity);
@@ -50,6 +54,7 @@ export default function App() {
   const [overlay, setOverlay] = useState<MetricOverlay>('complexity');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [tour, setTour] = useState<TourState>('off');
+  const [howto, setHowto] = useState(false);
   const compact = useMediaQuery(COMPACT_QUERY);
   /** Phones: which control sheet is open above the bottom bar. */
   const [sheet, setSheet] = useState<'view' | 'music' | 'dna' | null>(null);
@@ -172,6 +177,11 @@ export default function App() {
     },
     [model, dna],
   );
+  // First visit: explain how to read the scene once the first repo is ready.
+  useEffect(() => {
+    if (phase === 'ready' && model.files.size > 0 && !seenHowTo()) setHowto(true);
+  }, [phase, model.files.size]);
+
   const onTourInterrupt = useCallback(() => setTour((t) => (t === 'running' ? 'paused' : t)), []);
 
   // Pausing the music freezes the tour on its current stop, so show the tour as paused too.
@@ -205,7 +215,7 @@ export default function App() {
       }
       if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === '?') {
-        setHelp((v) => !v);
+        setHowto((v) => !v);
         return;
       }
       if (model.files.size === 0 || finder || help) return;
@@ -278,6 +288,7 @@ export default function App() {
           selectedId={selectedId}
           activeGroup={activeGroup}
           tour={tour}
+          libraries={libraries}
           onSelect={onSelect}
           onHover={onHover}
           onTourInterrupt={onTourInterrupt}
@@ -288,6 +299,9 @@ export default function App() {
       )}
 
       {hasRepo && <HubLabelLayer groups={model.groups} activeKey={activeGroup ?? selected?.group ?? null} />}
+      {hasRepo && <NowPlayingTag model={model} />}
+      {hasRepo && <LibraryTag />}
+      {hasRepo && !selected && !(compact && sheet) && <NowPlayingCaption model={model} />}
 
       {needsSound && (
         <div className="sound-hint panel" role="status">
@@ -306,16 +320,30 @@ export default function App() {
             collapsible={compact && hasRepo}
             repoName={meta?.repoName}
             onFind={hasRepo ? () => setFinder(true) : undefined}
-            onHelp={() => setHelp(true)}
+            onHelp={() => setHowto(true)}
           />
         )}
       </SiteHeader>
       <PricingModal />
       {finder && <FileFinder model={model} onClose={() => setFinder(false)} onPick={onSelect} />}
       <ShortcutsHelp open={help} onClose={() => setHelp(false)} />
+      <HowToRead
+        open={howto}
+        mode={mode}
+        onClose={() => setHowto(false)}
+        onTour={phase === 'ready' && tour === 'off' ? () => onTour('start') : undefined}
+        onShortcuts={
+          compact
+            ? undefined
+            : () => {
+                setHowto(false);
+                setHelp(true);
+              }
+        }
+      />
       <ShopPanel />
       <HistoryPanel />
-      {hasRepo && phase === 'ready' && !selected && <FirstVisitHint />}
+      {hasRepo && phase === 'ready' && !selected && !howto && tour === 'off' && <FirstVisitHint />}
       <RecordingIndicator />
       <Toast />
 
@@ -325,14 +353,14 @@ export default function App() {
           {!compact && <MetricsPanel dna={dna} meta={meta} />}
           <HoverTooltip model={model} />
           {selected && (
-            <FileInspector file={selected} model={model} meta={meta} onSelect={setSelectedId} onClose={() => setSelectedId(null)} />
+            <FileInspector file={selected} model={model} meta={meta} manifest={libraries.find((l) => l.fileId === selected.id)} onSelect={setSelectedId} onClose={() => setSelectedId(null)} />
           )}
         </>
       )}
 
       {hasRepo && !compact && (
         <>
-          {!selected && <TourGuide tour={tour} onTour={onTour} />}
+          {!selected && <TourGuide tour={tour} onTour={onTour} model={model} mode={mode} />}
           <div className="bottom">
             <ViewControls
               mode={mode}
@@ -343,14 +371,16 @@ export default function App() {
               onOverlay={setOverlay}
               onTour={onTour}
               onHistory={onHistory}
+              onHowTo={() => setHowto(true)}
             />
-            <PlaybackControls canPlay={hasRepo} />
+            <PlaybackControls canPlay={hasRepo} model={model} />
           </div>
         </>
       )}
 
       {hasRepo && compact && (
         <>
+          {!selected && !sheet && <TourGuide compact tour={tour} onTour={onTour} model={model} mode={mode} />}
           {selected ? null : sheet ? (
             <div className="sheet panel" role="dialog" aria-label={`${sheet} controls`}>
               <button className="btn btn--icon sheet__close" onClick={() => setSheet(null)} aria-label="Close">
@@ -367,9 +397,10 @@ export default function App() {
                   onOverlay={setOverlay}
                   onTour={onTour}
                   onHistory={onHistory}
+                  onHowTo={() => setHowto(true)}
                 />
               )}
-              {sheet === 'music' && <PlaybackControls embedded canPlay={hasRepo} />}
+              {sheet === 'music' && <PlaybackControls embedded canPlay={hasRepo} model={model} />}
               {sheet === 'dna' && <MetricsPanel embedded dna={dna} meta={meta} />}
             </div>
           ) : null}

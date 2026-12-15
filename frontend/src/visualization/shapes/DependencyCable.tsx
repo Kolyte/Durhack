@@ -15,6 +15,9 @@ const start = new THREE.Vector3();
 const end = new THREE.Vector3();
 const mid = new THREE.Vector3();
 const p = new THREE.Vector3();
+const trailM = new THREE.Matrix4();
+/** Dots in the light's trail. */
+const TRAIL = 8;
 
 /**
  * An import, drawn as a fat curved line. It follows its files as they move, and a light travels along
@@ -54,6 +57,7 @@ export const DependencyCable = memo(function DependencyCable({
   );
 
   const spark = useRef<THREE.Mesh>(null);
+  const trail = useRef<THREE.InstancedMesh>(null);
   const keys = useRef([edgeKey(sourceId, targetId), edgeKey(targetId, sourceId)]);
   const baseOpacity = highlight ? 0.9 : dimmed ? 0.05 : 0.22;
   useEffect(() => {
@@ -121,9 +125,26 @@ export const DependencyCable = memo(function DependencyCable({
       if (prog > 1.2) pulses.travel.delete(keys.current[k]);
       else if (prog >= 0 && prog <= 1) t = k === 0 ? prog : 1 - prog;
     }
+    const ease = (x: number) => (x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2);
     if (spark.current) {
       spark.current.visible = t >= 0;
-      if (t >= 0) curve.getPoint(t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2, spark.current.position);
+      if (t >= 0) curve.getPoint(ease(t), spark.current.position);
+    }
+    // A fading trail behind the light, so you can see where it came from and where it's heading.
+    const tr = trail.current;
+    if (tr) {
+      tr.visible = t >= 0;
+      if (t >= 0) {
+        const dir = pulses.travel.has(keys.current[0]) ? 1 : -1;
+        for (let i = 0; i < TRAIL; i++) {
+          const back = Math.min(1, Math.max(0, t - dir * (i + 1) * 0.035));
+          curve.getPoint(ease(back), p);
+          const sc = 0.85 - (i / TRAIL) * 0.7;
+          trailM.makeScale(sc, sc, sc).setPosition(p);
+          tr.setMatrixAt(i, trailM);
+        }
+        tr.instanceMatrix.needsUpdate = true;
+      }
     }
     obj.material.opacity = t >= 0 ? Math.max(baseOpacity, 0.75) : baseOpacity;
   });
@@ -132,9 +153,13 @@ export const DependencyCable = memo(function DependencyCable({
     <>
       <primitive object={obj.line} />
       <mesh ref={spark} visible={false}>
-        <sphereGeometry args={[0.12, 12, 8]} />
+        <sphereGeometry args={[0.14, 12, 8]} />
         <meshBasicMaterial color="#e0fbff" toneMapped={false} />
       </mesh>
+      <instancedMesh ref={trail} args={[undefined, undefined, TRAIL]} visible={false} frustumCulled={false}>
+        <sphereGeometry args={[0.1, 8, 6]} />
+        <meshBasicMaterial color="#7dd3fc" transparent opacity={0.55} depthWrite={false} toneMapped={false} />
+      </instancedMesh>
     </>
   );
 });

@@ -33,10 +33,19 @@ export interface RepoMeta {
   privateRepo?: boolean;
 }
 
+/** The libraries a manifest file (package.json, pom.xml…) declares: moons in the galaxy. */
+export interface Manifest {
+  fileId: string;
+  ecosystem: 'npm' | 'maven' | 'gradle' | 'pip' | 'go' | 'cargo' | string;
+  dependencies: string[];
+  devDependencies: string[];
+}
+
 export type ComposeEvent =
   | ({ type: 'REPO_TREE'; nodes: FileNode[] } & RepoMeta)
   | { type: 'NODE_METRICS'; node: FileNode }
   | { type: 'EDGE_FOUND'; sourceId: string; targetId: string }
+  | ({ type: 'DEPENDENCIES' } & Manifest)
   | { type: 'COMPOSITION_READY'; totalAnalyzed: number }
   | { type: 'ERROR'; message: string };
 

@@ -31,4 +31,14 @@ class GitHubTokensTest {
         assertFalse(GitHubTokens.hasRepoScope(client(Set.of("read:user,user:email"))));
         assertFalse(GitHubTokens.hasRepoScope(client(Set.of("public_repo"))));
     }
+
+    @Test
+    void gitHubAppModeSendsPeopleToInstallTheAppOnReposTheyChoose() {
+        GitHubTokens app = new GitHubTokens(null, "sonyx-app", t -> 1);
+        assertTrue(app.appMode());
+        org.junit.jupiter.api.Assertions.assertEquals("https://github.com/apps/sonyx-app/installations/new", app.connectUrl());
+        GitHubTokens oauth = new GitHubTokens(null, "", t -> 1);
+        assertFalse(oauth.appMode());
+        org.junit.jupiter.api.Assertions.assertEquals("/oauth2/authorization/github?private=1", oauth.connectUrl());
+    }
 }

@@ -125,7 +125,9 @@ public class GitHubAnalyzerService {
             Comparator<JsonNode> byShallowThenSize = Comparator
                     .comparingLong((JsonNode n) -> n.path("path").asString().chars().filter(c -> c == '/').count())
                     .thenComparing(bySizeDesc);
-            config.sort(byShallowThenSize);
+            // Package manifests first (their libraries become moons in the galaxy), then shallow, then large.
+            config.sort(Comparator.comparing((JsonNode n) -> !ManifestParser.isManifest(n.path("path").asString()))
+                    .thenComparing(byShallowThenSize));
             docs.sort(byShallowThenSize);
 
             List<JsonNode> selected = new ArrayList<>();
@@ -156,6 +158,10 @@ public class GitHubAnalyzerService {
                                     + branch + "/" + node.path();
                             String text = fetchText(rawUrl, privateRepo ? userToken : null);
                             emit.accept(new ComposeEvent.NodeMetrics(scanFile(node, text)));
+                            if (ManifestParser.isManifest(node.path())) {
+                                ManifestParser.parse(node.path(), text).ifPresent(m -> emit.accept(new ComposeEvent.Dependencies(
+                                        node.id(), m.ecosystem(), m.dependencies(), m.devDependencies())));
+                            }
 
                             if (isCode(node)) {
                                 for (String targetId : resolveImports(text, initialNodes, node.id())) {

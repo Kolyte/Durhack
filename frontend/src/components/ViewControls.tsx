@@ -1,4 +1,4 @@
-import { History, Route } from 'lucide-react';
+import { CircleHelp, History, Route } from 'lucide-react';
 import type { MetricOverlay, ViewMode } from '../types';
 import { OVERLAY_INFO } from '../visualization/palette';
 import type { TourState } from '../visualization/CameraRig';
@@ -12,6 +12,7 @@ export function ViewControls({
   onOverlay,
   onTour,
   onHistory,
+  onHowTo,
   embedded = false,
 }: {
   mode: ViewMode;
@@ -23,6 +24,7 @@ export function ViewControls({
   onTour: (action: 'start' | 'pause' | 'resume' | 'exit') => void;
   /** Opens the history time-lapse. */
   onHistory?: () => void;
+  onHowTo?: () => void;
   /** Rendered inside the mobile sheet rather than as its own floating panel. */
   embedded?: boolean;
 }) {
@@ -78,6 +80,11 @@ export function ViewControls({
         {onHistory && (
           <button className="btn btn--ghost" disabled={!canTour} onClick={onHistory} title="Watch the codebase grow through its history">
             <History size={15} /> Time-lapse
+          </button>
+        )}
+        {onHowTo && (
+          <button className="btn btn--ghost" onClick={onHowTo}>
+            <CircleHelp size={15} /> How to read this
           </button>
         )}
       </div>
