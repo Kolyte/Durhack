@@ -60,8 +60,12 @@ export function Plans() {
           </button>
         ) : me.teamSeat ? (
           <p className="note">You have Pro through your team.</p>
+        ) : !me.billingEnabled ? (
+          <p className="note">Payments aren't set up on this server yet, so everything in Pro is switched on for everyone.</p>
+        ) : !me.signInAvailable ? (
+          <p className="note">Sign-in with GitHub isn't set up on this server yet.</p>
         ) : me.signedIn ? (
-          <button className="btn btn--accent btn--block" disabled={busy || !me.billingEnabled} onClick={() => upgrade('pro')}>
+          <button className="btn btn--accent btn--block" disabled={busy} onClick={() => upgrade('pro')}>
             {busy ? 'Opening checkout…' : 'Get Pro'}
           </button>
         ) : (

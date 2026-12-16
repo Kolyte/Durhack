@@ -31,7 +31,6 @@ import { seenHowTo } from './state/howto';
 import { NowPlayingCaption, NowPlayingTag } from './components/NowPlaying';
 import { LibraryTag } from './visualization/shapes/LibraryMoons';
 import { Deck, type Drawer } from './components/deck/Deck';
-import { FeaturedIntro, type Featured } from './components/FeaturedIntro';
 import { PullCard } from './components/PullCard';
 import { applyPull, closePull, insightStore, openPull, resetInsight } from './state/insight';
 import { track } from './state/track';
@@ -112,10 +111,7 @@ export default function App() {
   useEffect(() => resetInsight(meta?.repoName ?? null), [meta?.repoName]);
   // A pull request shows in its own colour; closing it goes back to complexity.
   useEffect(() => {
-    if (pull) {
-      setOverlay('change');
-      setIntro(null);
-    }
+    if (pull) setOverlay('change');
     else setOverlay((o) => (o === 'change' ? 'complexity' : o));
   }, [pull]);
 
@@ -132,26 +128,7 @@ export default function App() {
     [compose],
   );
 
-  // First visit (no ?repo=): open a famous repo the server keeps analysed, so a city is there at once.
-  const [intro, setIntro] = useState<{ repo: string; others: string[] } | null>(null);
-  useEffect(() => {
-    track('visit', undefined, true);
-    if (IS_EMBED || new URLSearchParams(window.location.search).get('repo')) return;
-    let alive = true;
-    fetch('/api/featured')
-      .then((r) => (r.ok ? (r.json() as Promise<Featured[]>) : []))
-      .then((list) => {
-        if (!alive || !list.length || autoComposed.current) return;
-        const first = list.find((f) => f.ready) ?? list[0];
-        autoComposed.current = true;
-        setIntro({ repo: first.repo, others: list.filter((f) => f !== first).map((f) => f.repo) });
-        onCompose(`https://github.com/${first.repo}`, false);
-      })
-      .catch(() => undefined);
-    return () => {
-      alive = false;
-    };
-  }, [onCompose]);
+  useEffect(() => track('visit', undefined, true), []);
 
   // Opened with ?pr=123 (the pull request bot's link): show that pull request once the city is ready.
   const prOpened = useRef(false);
@@ -236,9 +213,8 @@ export default function App() {
   );
   // First visit: explain how to read the scene once the first repo is ready.
   useEffect(() => {
-    // The featured repo's welcome card already explains the basics, so it doesn't open on top of it.
-    if (phase === 'ready' && model.files.size > 0 && !seenHowTo() && !intro) setHowto(true);
-  }, [phase, model.files.size, intro]);
+    if (phase === 'ready' && model.files.size > 0 && !seenHowTo()) setHowto(true);
+  }, [phase, model.files.size]);
 
   const onTourInterrupt = useCallback(() => setTour((t) => (t === 'running' ? 'paused' : t)), []);
 
@@ -418,18 +394,6 @@ export default function App() {
           )}
           <PullCard onSelect={onSelect} />
         </>
-      )}
-
-      {intro && hasRepo && !selected && tour === 'off' && meta?.repoName.toLowerCase() === intro.repo.toLowerCase() && (
-        <FeaturedIntro
-          repo={intro.repo}
-          others={intro.others}
-          onOpen={(r) => {
-            setIntro(null);
-            onCompose(r.startsWith('http') ? r : `https://github.com/${r}`);
-          }}
-          onClose={() => setIntro(null)}
-        />
       )}
 
       {hasRepo && !selected && !(compact && sheet) && <TourGuide compact={compact} tour={tour} onTour={onTour} model={model} mode={mode} />}

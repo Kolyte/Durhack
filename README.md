@@ -427,7 +427,7 @@ Future City and Kingdom use [Kenney's Modular Buildings](https://kenney.nl/asset
 
 ## First visits, sharing, insight and Pro
 
-**A first visit plays at once.** Without `?repo=`, the page opens on a famous repo the server keeps analysed (`FEATURED_REPOS`, comma-separated; default React, Next.js, VS Code, Linux, CPython, Rust, Deno and Go). They are analysed shortly after start-up and every six hours into an in-memory cache (`AnalysisCache`), which also keeps every public repo someone opened for twelve hours, so the next visitor gets the whole city in one go instead of waiting for GitHub. `GET /api/featured` lists them.
+**Popular repos open at once.** The server keeps famous repos analysed ahead of time (`FEATURED_REPOS`, comma-separated; default React, Next.js, VS Code, Linux, CPython, Rust, Deno and Go), refreshed every six hours, and saves every public repo someone opens (see below), so picking one on the home page shows its city straight away instead of waiting for GitHub. `GET /api/featured` lists them.
 
 **Serving many people on GitHub's limits.** GitHub allows 5,000 REST requests an hour per token (60 without one), however much traffic Sonyx gets, so Sonyx spends requests as rarely as it can:
 - *Saved cities.* Every finished public analysis is kept in memory and in the database (`analysis_cache`), shared by all visitors and servers, so a popular repo costs GitHub nothing however many people open it. Each one remembers the ETag of the repo's file tree; after 15 minutes the next visitor's request asks GitHub "has this changed?", and an unchanged repo answers 304, which doesn't count against the allowance. Only a changed repo is analysed again (about two requests).

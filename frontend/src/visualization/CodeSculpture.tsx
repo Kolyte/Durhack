@@ -229,8 +229,8 @@ export function CodeSculpture({ model, layout, mode, overlay, selectedId, active
       <group visible={!city || world.stars}>
         <Starfield count={LOW_POWER ? 5000 : 12000} />
       </group>
-      <CityWorld world={world} visible={city} radius={settle(layout.mode === 'city' ? layout.radius : 12)} lowPower={LOW_POWER} />
-      <FogFollower radius={layout.radius} far={city && world.sky ? 4.5 : 3.2} />
+      <CityWorld world={world} visible={city} radius={settle(layout.mode === 'city' ? layout.radius : 12)} lowPower={LOW_POWER} plan={cityPlan} />
+      <FogFollower radius={layout.radius} far={city && world.land ? 7 : city && world.sky ? 4.5 : 3.2} />
       <SkinAnimator skin={skin} />
       <ShootingStars />
       <Ground mode={mode} radius={layout.radius} />

@@ -16,7 +16,8 @@ const framed = new THREE.Vector3();
 const FIT: Record<Layout['mode'], number> = { city: 0.78, galaxy: 0.85, tree: 1.12 };
 
 const VIEW_DIR: Record<Layout['mode'], [number, number, number]> = {
-  city: [0.55, 0.62, 0.7],
+  // About 19° down: low enough that the hills and the sunset show behind the skyline.
+  city: [0.55, 0.31, 0.7],
   galaxy: [0.5, 0.6, 0.75],
   tree: [0.6, 0.2, 0.85],
 };

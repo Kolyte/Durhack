@@ -5,6 +5,8 @@ import * as THREE from 'three';
 import type { WorldDef } from '../../cosmetics/catalog';
 import { pulses } from '../pulseBus';
 import { mulberry32, noRaycast, reducedMotion } from './random';
+import { Outskirts } from './Outskirts';
+import type { CityPlan } from '../layouts';
 
 /**
  * Code City backgrounds from the shop: a gradient sky with an optional sun (striped for Synthwave),
@@ -32,13 +34,14 @@ const skyFragment = /* glsl */ `
   uniform float uStriped;
   uniform float uTime;
   uniform float uOpacity;
+  // Where the sky's horizon is painted. Worlds without land: lower than the real horizon (the city camera
+  // looks down, so the real one is off-screen) so you see sky behind the skyline. Worlds with land: just
+  // below the real horizon, where the hills meet the sky.
+  uniform float uHorizonY;
   varying vec3 vDir;
-  // The city camera looks down ~35°, so the real horizon is off-screen. The painted horizon sits lower,
-  // where you can actually see the sky behind the skyline.
-  const float HORIZON = -0.42;
   void main() {
     vec3 d = normalize(vDir);
-    float y = d.y - HORIZON;
+    float y = d.y - uHorizonY;
     vec3 col = y > 0.0 ? mix(uHorizon, uTop, pow(clamp(y * 1.6, 0.0, 1.0), 0.6)) : mix(uHorizon, uBottom, clamp(-y * 4.0, 0.0, 1.0));
     if (uSunOn > 0.5) {
       float ang = acos(clamp(dot(d, normalize(uSunDir)), -1.0, 1.0));
@@ -204,13 +207,27 @@ const WEATHER_MOTION = {
   dust: { speed: 0.02, sway: 1.4, size: 1.3 },
 } as const;
 
+/** Where the sky's horizon is painted (see uHorizonY). */
+const horizonY = (land: boolean) => (land ? -0.04 : -0.42);
+
 /** Sun direction from elevation (0 = horizon) along a fixed azimuth behind the default camera view. */
-function sunDir(elevation: number) {
-  // Matches HORIZON in the sky shader.
-  return new THREE.Vector3(-0.55, elevation - 0.42, -0.83).normalize();
+function sunDir(elevation: number, land: boolean) {
+  return new THREE.Vector3(-0.55, elevation + horizonY(land), -0.83).normalize();
 }
 
-export function CityWorld({ world, visible, radius, lowPower }: { world: WorldDef; visible: boolean; radius: number; lowPower: boolean }) {
+export function CityWorld({
+  world,
+  visible,
+  radius,
+  lowPower,
+  plan,
+}: {
+  world: WorldDef;
+  visible: boolean;
+  radius: number;
+  lowPower: boolean;
+  plan?: CityPlan;
+}) {
   const R = Math.max(10, radius);
   const { camera } = useThree();
   const skyGroup = useRef<THREE.Group>(null);
@@ -231,6 +248,7 @@ export function CityWorld({ world, visible, radius, lowPower }: { world: WorldDe
           uStriped: { value: 0 },
           uTime: { value: 0 },
           uOpacity: { value: 1 },
+          uHorizonY: { value: -0.42 },
         },
         side: THREE.BackSide,
         depthWrite: false,
@@ -315,15 +333,16 @@ export function CityWorld({ world, visible, radius, lowPower }: { world: WorldDe
       u.uHorizon.value.set(world.sky.horizon);
       u.uBottom.value.set(world.sky.bottom);
     }
+    u.uHorizonY.value = horizonY(!!world.land);
     u.uSunOn.value = world.sun ? 1 : 0;
     if (world.sun) {
       u.uSunColor.value.set(world.sun.color);
       u.uSunSize.value = world.sun.size;
       u.uStriped.value = world.sun.striped ? 1 : 0;
-      u.uSunDir.value.copy(sunDir(world.sun.elevation));
+      u.uSunDir.value.copy(sunDir(world.sun.elevation, !!world.land));
     }
-    // Night-type worlds: a translucent sky lets the starfield show through.
-    u.uOpacity.value = world.stars ? 0.82 : 1;
+    // Night-type worlds: a translucent sky lets the starfield show through (dusk: only a little, high up).
+    u.uOpacity.value = world.stars ? (world.land ? 0.93 : 0.82) : 1;
     if (world.weather) {
       const m = WEATHER_MOTION[world.weather.kind];
       weatherMat.uniforms.uColor.value.set(world.weather.color);
@@ -355,8 +374,18 @@ export function CityWorld({ world, visible, radius, lowPower }: { world: WorldDe
     earthMat.uniforms.uTime.value = time.current;
   });
 
+  const sun = useMemo(() => (world.sun ? sunDir(world.sun.elevation, !!world.land).multiplyScalar(R * 4) : null), [world, R]);
+
   return (
     <group visible={visible}>
+      {/* Worlds with land: the countryside, and low warm sunlight from the setting sun with a sky-blue fill. */}
+      <Outskirts land={world.land} radius={R} visible={visible} lowPower={lowPower} plan={plan} />
+      {world.land && sun && (
+        <>
+          <directionalLight position={[sun.x, Math.max(R * 0.4, sun.y + R * 0.6), sun.z]} intensity={1.6} color={world.sun!.color} />
+          <hemisphereLight args={[world.sky?.horizon ?? '#334155', world.land.ground, 0.7]} />
+        </>
+      )}
       <group ref={skyGroup} visible={!!world.sky}>
         <mesh material={skyMat} raycast={noRaycast} renderOrder={-2} frustumCulled={false}>
           <sphereGeometry args={[SKY_RADIUS, 48, 24]} />

@@ -113,6 +113,8 @@ export interface CityPlan {
   lamps: [number, number][];
   /** x, z, scale */
   trees: [number, number, number][];
+  /** Where streets leave the city (at the edge of its ground), and which way: the country roads continue them. */
+  exits: { x: number; z: number; dx: number; dz: number }[];
   /** Changes only when the city's shape changes (used to avoid rebuilding scenery). */
   signature: string;
 }
@@ -144,7 +146,7 @@ function cityLayout(model: RepoModel): Layout {
   });
   if (blocks.length === 0) {
     const ground = { x: 0, z: 0, w: 10, d: 10 };
-    return { mode: 'city', files, hubs, branches: [], center: [0, 0, 0], radius: 8, bounds: NO_BOUNDS, city: { ground, parks: [], river: null, bridges: [], dashes: [], lamps: [], trees: [], signature: '' } };
+    return { mode: 'city', files, hubs, branches: [], center: [0, 0, 0], radius: 8, bounds: NO_BOUNDS, city: { ground, parks: [], river: null, bridges: [], dashes: [], lamps: [], trees: [], exits: [], signature: '' } };
   }
 
   // Row packing to a roughly square city.
@@ -252,6 +254,16 @@ function cityLayout(model: RepoModel): Layout {
     }
   }
 
+  // Street ends at the city's edge (its ground reaches 1 beyond the perimeter roads), for the country roads.
+  const EDGE = ROAD + 1;
+  const exits: CityPlan['exits'] = [];
+  for (const hz of hRoads) {
+    exits.push({ x: -EDGE, z: hz, dx: -1, dz: 0 }, { x: width + EDGE, z: hz, dx: 1, dz: 0 });
+  }
+  for (const vx of [-ROAD / 2, width + ROAD / 2]) {
+    exits.push({ x: vx, z: -EDGE, dx: 0, dz: -1 }, { x: vx, z: depthTotal + EDGE, dx: 0, dz: 1 });
+  }
+
   // Centre everything on the origin.
   const ox = width / 2;
   const oz = depthTotal / 2;
@@ -266,6 +278,7 @@ function cityLayout(model: RepoModel): Layout {
     dashes: dashes.map((d) => ({ ...d, x: d.x - ox, z: d.z - oz })),
     lamps: lamps.map(([lx, lz]) => [lx - ox, lz - oz] as [number, number]),
     trees: trees.map(([tx, tz, sc]) => [tx - ox, tz - oz, sc] as [number, number, number]),
+    exits: exits.map((e) => ({ ...e, x: e.x - ox, z: e.z - oz })),
     signature: '',
   };
   plan.signature = [plan.ground.w, plan.ground.d, parks.length, bridges.length, dashes.length, trees.length, lamps.length]

@@ -65,6 +65,12 @@ export type AfterLogin = 'upgrade' | 'shop' | 'wrapped' | 'private';
 
 /** Full-page redirect to GitHub. `then` reopens the pricing dialog / shop / Wrapped when we come back. */
 export function signIn(then?: AfterLogin) {
+  // Without GITHUB_CLIENT_ID / GITHUB_CLIENT_SECRET on the server there is no sign-in page to go to.
+  if (!accountStore.get().me.signInAvailable) {
+    toast("Sign-in with GitHub isn't set up on this server yet.");
+    return;
+  }
+  track('sign_in', then);
   try {
     if (then) localStorage.setItem(AFTER_LOGIN, then);
   } catch {

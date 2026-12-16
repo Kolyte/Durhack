@@ -56,6 +56,23 @@ export interface WorldDef {
   canopy: string[];
   lamp: string;
   rail: string;
+  /** Countryside around the city to the horizon (hills, fields, villages, roads); null keeps the city on its own. */
+  land: LandDef | null;
+}
+
+/** Colours of the countryside around Code City. */
+export interface LandDef {
+  ground: string;
+  /** Patchwork of fields near the city. */
+  fields: string[];
+  hill: string;
+  mountain: string;
+  house: string;
+  roof: string;
+  /** Lit windows in the villages (they brighten with the beat). */
+  window: string;
+  tree: string;
+  road: string;
 }
 
 export interface Visual {
@@ -83,28 +100,42 @@ export const STYLES: Record<string, Visual> = {
   'style.pagoda': { icon: Landmark, swatch: 'linear-gradient(160deg,#1f0a0a,#b91c1c 55%,#fca5a5)' },
 };
 
+/** The default world: a city at dusk in open country, villages lighting up on the hills around it. */
+const DUSK_LAND: LandDef = {
+  ground: '#24222c',
+  fields: ['#363226', '#2c3a26', '#3a302c', '#2a342c'],
+  hill: '#1f2621',
+  mountain: '#2b2436',
+  house: '#3a3440',
+  roof: '#4a2e2e',
+  window: '#ffb45e',
+  tree: '#1d3324',
+  road: '#2a2833',
+};
+
 const NIGHT: WorldDef = {
-  sky: null,
+  sky: { top: '#0b1030', horizon: '#d0704c', bottom: '#2a1a2a' },
   stars: true,
-  background: '#060914',
-  fog: '#060914',
-  sun: null,
+  background: '#1a1426',
+  fog: '#6a3f4a',
+  sun: { color: '#ffb36b', striped: false, size: 0.08, elevation: 0.02 },
   earth: false,
   aurora: false,
   weather: null,
   grid: null,
-  asphalt: '#0a0f20',
-  park: '#0c2a2c',
+  asphalt: '#1c1d28',
+  park: '#14281f',
   parkGlow: '#0f766e',
-  water: '#0b3a66',
-  waterGlow: '#1d6fb8',
+  water: '#1b2a4a',
+  waterGlow: '#e08a5a',
   canopy: ['#14b8a6', '#0d9488', '#2dd4bf', '#5eead4', '#a78bfa'],
-  lamp: '#fde68a',
+  lamp: '#ffd08a',
   rail: '#a78bfa',
+  land: DUSK_LAND,
 };
 
 export const WORLDS: Record<string, WorldDef & Visual> = {
-  'world.night': { ...NIGHT, icon: Moon, swatch: 'radial-gradient(circle at 70% 30%,#334155 0 2px,transparent 3px),linear-gradient(180deg,#060914,#0b1226)' },
+  'world.night': { ...NIGHT, icon: Moon, swatch: 'linear-gradient(180deg,#0b1030 0%,#5a3a5a 45%,#d0704c 62%,#1f2621 66%,#1d1b26)' },
   'world.synthwave': {
     ...NIGHT,
     sky: { top: '#12002e', horizon: '#ff2e88', bottom: '#2a0845' },
@@ -123,6 +154,7 @@ export const WORLDS: Record<string, WorldDef & Visual> = {
     rail: '#ff2bd6',
     icon: Sunset,
     swatch: 'linear-gradient(180deg,#12002e 0%,#7e1d8f 45%,#ff2e88 60%,#ffb000 62%,#2a0845 63%)',
+    land: null,
   },
   'world.aurora': {
     ...NIGHT,
@@ -141,6 +173,7 @@ export const WORLDS: Record<string, WorldDef & Visual> = {
     rail: '#5eead4',
     icon: Sparkles,
     swatch: 'linear-gradient(180deg,#020617,#064e3b 40%,#34d399 55%,#020617 75%,#e2e8f0)',
+    land: { ground: '#c9d6e3', fields: ['#dbe4ee', '#cfd9e4', '#e6edf4'], hill: '#b8c6d6', mountain: '#8fa3bb', house: '#3b4556', roof: '#e8eef5', window: '#ffd08a', tree: '#1f3b3a', road: '#9aa8b8' },
   },
   'world.neonrain': {
     ...NIGHT,
@@ -159,6 +192,7 @@ export const WORLDS: Record<string, WorldDef & Visual> = {
     rail: '#22d3ee',
     icon: CloudRain,
     swatch: 'repeating-linear-gradient(100deg,transparent 0 6px,#c4b5fd33 6px 7px),linear-gradient(180deg,#0a0412,#5b1145 70%,#14061f)',
+    land: { ground: '#120d1c', fields: ['#17121f', '#1a1424', '#15101d'], hill: '#1a1326', mountain: '#2a1438', house: '#241a30', roof: '#301c3c', window: '#ff5ab4', tree: '#12101c', road: '#0d0a18' },
   },
   'world.desert': {
     ...NIGHT,
@@ -178,6 +212,7 @@ export const WORLDS: Record<string, WorldDef & Visual> = {
     rail: '#f59e0b',
     icon: Sun,
     swatch: 'linear-gradient(180deg,#1e1b4b,#9a3412 50%,#f59e0b 60%,#c2410c 61%,#7c2d12)',
+    land: { ground: '#7c4a21', fields: ['#9a5a26', '#8b5123', '#a4652e'], hill: '#a0602a', mountain: '#6b3416', house: '#c08a52', roof: '#8a4b20', window: '#ffcf7a', tree: '#4d5a22', road: '#5e3417' },
   },
   'world.sakura': {
     ...NIGHT,
@@ -197,6 +232,7 @@ export const WORLDS: Record<string, WorldDef & Visual> = {
     rail: '#f9a8d4',
     icon: Flower2,
     swatch: 'radial-gradient(circle at 30% 60%,#f9a8d4 0 8px,transparent 9px),linear-gradient(180deg,#3b2a5c,#fbcfe8 70%,#f5d0e6)',
+    land: { ground: '#5a4a62', fields: ['#6f8a5a', '#7d9a62', '#8aa06a'], hill: '#6c8a5c', mountain: '#9a7fb0', house: '#f5e6ee', roof: '#c25b7a', window: '#ffd9a8', tree: '#e9a6c6', road: '#4a3a5a' },
   },
   'world.lunar': {
     ...NIGHT,
@@ -215,6 +251,7 @@ export const WORLDS: Record<string, WorldDef & Visual> = {
     rail: '#38bdf8',
     icon: Orbit,
     swatch: 'radial-gradient(circle at 70% 35%,#3b82f6 0 12px,#1e3a8a 13px,transparent 14px),linear-gradient(180deg,#000,#111827 70%,#6b7280)',
+    land: null,
   },
 };
 
