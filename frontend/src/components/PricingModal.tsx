@@ -3,7 +3,7 @@ import { useEffect } from 'react';
 import { accountStore, closePricing, manageSubscription, signIn, upgrade } from '../state/account';
 import { useStore } from '../state/store';
 
-const FREE = ['Any public repository or pull request', 'Architecture map, dependencies and hotspots', 'Pull request blast radius', 'Guided onboarding tour', 'Built-in file explanations'];
+const FREE = ['Any public repository or pull request', 'Architecture map, dependencies and hotspots', 'Review brief: risk, reading order, split suggestions', 'Reviewers from CODEOWNERS, including owners of code that could break', 'Guided onboarding tour'];
 const PRO = ['Everything in Free', 'Private repositories and pull requests', 'AI explanations for any file', 'Bigger repos: 120 source files mapped (vs 48)', 'Architecture history time-lapse', 'Priority support'];
 
 /** Free vs Team, with the upgrade action. Payments run on Stripe Checkout (Stripe hosts the card form). */

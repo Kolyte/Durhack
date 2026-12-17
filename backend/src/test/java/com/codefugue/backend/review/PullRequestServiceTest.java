@@ -17,6 +17,11 @@ class PullRequestServiceTest {
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private static GitHubApi fake(int totalFiles, AtomicInteger calls) {
+        return fake(totalFiles, calls, null);
+    }
+
+    /** codeownersAt: which CODEOWNERS location exists ("CODEOWNERS", ".github/CODEOWNERS"...), or null. */
+    private static GitHubApi fake(int totalFiles, AtomicInteger calls, String codeownersAt) {
         return new GitHubApi() {
             @Override
             public JsonNode get(String path) {
@@ -25,6 +30,13 @@ class PullRequestServiceTest {
 
             @Override
             public Page page(String path, String token) throws Exception {
+                if (path.startsWith("/repos/o/r/contents/")) {
+                    String file = path.substring("/repos/o/r/contents/".length()).replaceAll("\\?.*", "");
+                    if (!file.equals(codeownersAt)) throw new GitHubException(404, "Not Found");
+                    assertEquals("ref=main", path.replaceAll(".*\\?", ""));
+                    String text = java.util.Base64.getMimeEncoder().encodeToString("* @org/core\n/src/ @api\n".getBytes());
+                    return new Page(JSON.readTree("{\"type\":\"file\",\"size\":20,\"content\":\"" + text.replace("\r\n", "\\n") + "\"}"), null);
+                }
                 calls.incrementAndGet();
                 if (path.equals("/repos/o/r/pulls/7")) {
                     return new Page(JSON.readTree("""
@@ -75,5 +87,19 @@ class PullRequestServiceTest {
         service.load("o", "r", 7, "user-token");
         service.load("o", "r", 7, "user-token");
         assertEquals(6, calls.get());
+    }
+
+    @Test
+    void readsCodeownersFromTheBaseBranch() throws Exception {
+        var pr = new PullRequestService(fake(1, new AtomicInteger(), "CODEOWNERS")).load("o", "r", 7, null);
+        assertEquals("CODEOWNERS", pr.codeownersPath());
+        assertEquals("* @org/core\n/src/ @api\n", pr.codeowners());
+
+        var github = new PullRequestService(fake(1, new AtomicInteger(), ".github/CODEOWNERS")).load("o", "r", 7, null);
+        assertEquals(".github/CODEOWNERS", github.codeownersPath());
+
+        var none = new PullRequestService(fake(1, new AtomicInteger(), null)).load("o", "r", 7, null);
+        assertNull(none.codeowners());
+        assertNull(none.codeownersPath());
     }
 }

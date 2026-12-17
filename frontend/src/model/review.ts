@@ -30,6 +30,9 @@ export interface PullRequest {
   deletions: number;
   changedFiles: number;
   files: ChangedFile[];
+  /** The repo's CODEOWNERS file on the base branch, if it has one. */
+  codeowners?: string | null;
+  codeownersPath?: string | null;
 }
 
 export interface PullRequestRef {

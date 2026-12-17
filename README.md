@@ -17,9 +17,12 @@ Paste a **pull request** link and the same map lights up what the PR changes, wh
 - **Pull request review.** Paste `github.com/owner/repo/pull/123` (or open `/?pr=owner/repo/pull/123`).
   - The map is read at the PR's head commit, and every changed file is put on it, however small.
   - Changed files glow by status (added, modified, renamed). Unchanged files that import a changed file glow lavender: that's the blast radius. Everything else goes quiet.
-  - The review panel shows files, lines, blast radius and folders touched, then lists the changed files riskiest first. A **hotspot** is a changed file that is branch-heavy or imported by several others.
+  - **Review brief:** a risk level (low, medium, high) with the reasons, and a rough review time. Lockfiles and generated files are left out of the count.
+  - **Reading order:** changed files ordered so the code others build on comes first, like reading a stack of PRs from the bottom. Switch to *Riskiest first* to see hotspots first. A **hotspot** is a changed file that is branch-heavy or imported by several others.
+  - **Split suggestion:** when a PR is large and its changes fall into groups that don't import each other, Sonyx lists the groups as candidate smaller PRs.
+  - **Who should review:** owners from the repo's `CODEOWNERS`. Sonyx also names owners of the *unchanged* files that import the changes. CODEOWNERS never asks them, but their code is the most likely to break.
   - Click a file to fly to it. The inspector says how the PR affects it.
-  - **Copy review link** gives a shareable link for the PR or your team chat.
+  - **Copy brief** copies all of this as Markdown to paste as a PR comment. **Copy link** gives a link to the review map.
 - **Three views of the same repo.** *Code City* (districts and buildings), *Galaxy* (folders as suns, files as planets) and *Code Tree* (folders as branches, files as leaves).
 - **Shapes by file role.** Modules are landmark towers, tests are labs, docs are libraries, config files are utility houses. A source file's building grows with its complexity; files that use concurrency get a rooftop beacon.
 - **Metric overlay.** Colour by complexity, file size, dependencies or concurrency.
@@ -30,6 +33,21 @@ Paste a **pull request** link and the same map lights up what the PR changes, wh
 - **Sharing.** Link previews, a README badge and an embeddable live map for docs.
 - **Works on phones.** The map fills the screen, and the review, view, Code DNA and sound panels open as sheets.
 - **Shortcuts.** `Ctrl/Cmd+K` find a file · `1` `2` `3` switch views · `T` start or pause the tour · `←` `→` move between tour stops · `Esc` deselect · `?` help.
+
+### Why these features: what the research says
+
+Code review is now the main bottleneck for many teams, and the brief is built around the specific problems reported:
+
+- **Review capacity.** In LeadDev's AI Code Review Report 2026 (377 engineers and leaders, sponsored by CodeRabbit), 45% call review capacity their biggest delivery bottleneck. 38% say reviews got slower since adopting AI tools, and 67% say PRs got bigger.
+- **Knowing where to look.** The same report finds 68% don't always know which changes need deeper scrutiny. That's what the risk level, hotspots and reading order are for.
+- **Knowing what could break.** Only 18% say reviewers consistently have the context to judge what an AI-generated change could break. The blast radius and the "owns files that could break" reviewers answer exactly that. CODEOWNERS routes reviews by who owns the changed files, not by who owns the code that depends on them.
+- **PR size.** SmartBear's study of 2,500 reviews at Cisco found defect detection falls off past ~400 changed lines, and Google's engineering guide calls ~100 lines reasonable and 1,000 usually too large. Effective review runs at roughly 300–500 lines an hour, for at most 60–90 minutes. Sonyx uses these numbers for the size bands, risk and time estimate.
+- **Splitting.** GitHub (`gh stack`, in preview) and Graphite both push stacked PRs because large PRs get skimmed. Sonyx shows where a PR naturally splits before the author reaches for those tools.
+- **Onboarding.** Cortex's 2024 survey found 72% of developers take more than a month to land their first three meaningful PRs in a new codebase. The map and guided tour target that ramp-up.
+
+**The market:** CodeSee, the best-known codebase-map startup (Codebase Maps, Review Maps, code tours), was acquired by GitKraken in 2024 and shut down as a standalone product. That leaves a gap for a focused, visual review tool. AI reviewers such as CodeRabbit comment on code line by line; Sonyx is complementary. It shows reviewers the shape and reach of a change, which an AI reviewer's comments don't.
+
+**Pricing benchmark:** CodeRabbit charged $24–72 per developer per month (annual billing) until December 2026, when it moved to usage credits. CodeScene sells PR risk analysis and hotspots to enterprises. A Team plan priced per PR author, below AI-review tools, fits Sonyx's narrower scope. Set the price shown in the app with `STRIPE_PRICE_LABEL`.
 
 ### Optional: sound
 
@@ -69,6 +87,8 @@ Event shapes: `backend/.../compose/ComposeEvent.java` ⇄ `frontend/src/types.ts
 1. The browser recognises a PR link and calls `GET /api/review?repo=owner/name&pr=123`. The backend reads the PR and up to 300 of its changed files from the GitHub API (`review/PullRequestService.java`). Public PRs are cached for two minutes; private ones use the signed-in user's token and are never cached.
 2. The browser then opens the usual WebSocket with `{repoUrl, ref, focus}`: `ref` is the PR's head commit and `focus` lists the changed paths. The analyser reads that commit and puts up to 80 focused files on the map before the usual sample, so small edits aren't lost among large files.
 3. `frontend/src/model/review.ts` lays the PR over the map: change status per file, the blast radius (unchanged files that import a changed one), folders touched, and a riskiest-first order. A hotspot is a changed file with high complexity or at least three dependents.
+
+4. `frontend/src/model/reviewBrief.ts` turns that into the brief: size band, time estimate, risk and reasons, reading order (dependencies inside the PR first) and independent parts (changes linked by imports, shared folders or a test and its subject). `model/codeowners.ts` reads the `CODEOWNERS` file the backend fetched from the base branch (`.github/`, root or `docs/`, as GitHub does) and suggests reviewers.
 
 PR analyses don't update the repo's README badge, because a PR's head commit isn't the repo's own state.
 
@@ -317,7 +337,8 @@ frontend/src/
   App.tsx                     wires stream → model → views/engine
   types.ts                    shared event/data types
   state/                      WebSocket hook, tiny store
-  model/                      repoModel (groups, roles, degrees), codeDna, review (PR impact, unit tested)
+  model/                      repoModel (groups, roles, degrees), codeDna, review (PR impact), reviewBrief (risk,
+                              effort, reading order, split), codeowners, reviewSummary (Markdown); all unit tested
   audio/
     theory.ts                 D Dorian, chords, voice leading, seeded RNG
     presets.ts                Ambient / Lo-fi / Cinematic / Electronic
@@ -336,7 +357,9 @@ frontend/src/
 Tests: `cd backend && ./mvnw test` · `cd frontend && npm test` (composer/model) · `npm run lint` · `npm run build`
 
 ## Ideas / next steps
-- **GitHub App:** comment on every new pull request with a link to its review map, so reviewers don't have to paste anything.
+- **GitHub App:** post the review brief as a comment on every new pull request (the Markdown already exists: `model/reviewSummary.ts`), so reviewers don't have to paste anything.
+- **Change coupling:** files that usually change together (from git history) but are missing from this PR, as CodeScene does.
+- **Map notes:** let teams pin explanations to folders and files so onboarding knowledge lives on the map.
 - **Architecture drift:** a weekly digest of how coupling and hotspots changed, built on the time-lapse data.
 - **Full-repo analysis:** parse imports properly (tree-sitter, tsconfig paths, Java packages) instead of sampling and matching by file name, so the blast radius is complete on large repos.
 - **CLI / VS Code panel** for local and private code without OAuth.

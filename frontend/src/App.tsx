@@ -362,7 +362,7 @@ export default function App() {
         <>
           {!compact &&
             (pr && impact ? (
-              <ReviewPanel pr={pr} impact={impact} onSelect={onSelect} onClose={onCloseReview} />
+              <ReviewPanel pr={pr} impact={impact} model={model} onSelect={onSelect} onClose={onCloseReview} />
             ) : (
               <MetricsPanel dna={dna} meta={meta} />
             ))}
@@ -422,7 +422,7 @@ export default function App() {
               {sheet === 'music' && <PlaybackControls embedded canPlay={hasRepo} />}
               {sheet === 'dna' && <MetricsPanel embedded dna={dna} meta={meta} />}
               {sheet === 'review' && pr && impact && (
-                <ReviewPanel embedded pr={pr} impact={impact} onSelect={onSelect} onClose={onCloseReview} />
+                <ReviewPanel embedded pr={pr} impact={impact} model={model} onSelect={onSelect} onClose={onCloseReview} />
               )}
             </div>
           ) : null}

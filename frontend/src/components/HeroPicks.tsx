@@ -24,7 +24,7 @@ const STEPS = [
   {
     icon: GitPullRequest,
     title: 'Review a pull request',
-    text: 'Paste a PR link. Changed files light up, the files that depend on them show the blast radius, and risky changes come first.',
+    text: 'Paste a PR link. See what it touches and what could break, how risky it is, the order to read it in, and who should review it.',
   },
   {
     icon: Route,

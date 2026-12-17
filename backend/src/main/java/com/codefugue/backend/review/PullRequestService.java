@@ -27,8 +27,14 @@ public class PullRequestService {
 
     public record PullRequest(String repo, int number, String title, String author, String authorAvatar, String state,
                               boolean draft, boolean merged, String url, String baseRef, String headRef, String headSha,
-                              int additions, int deletions, int changedFiles, List<ChangedFile> files) {
+                              int additions, int deletions, int changedFiles, List<ChangedFile> files,
+                              String codeowners, String codeownersPath) {
     }
+
+    /** Where GitHub looks for CODEOWNERS, in its order. */
+    static final List<String> CODEOWNERS_PATHS = List.of(".github/CODEOWNERS", "CODEOWNERS", "docs/CODEOWNERS");
+    /** GitHub ignores CODEOWNERS files over 3 MB; we stop well before that. */
+    static final int MAX_CODEOWNERS_BYTES = 256 * 1024;
 
     private record Cached(PullRequest pr, Instant at) {
     }
@@ -38,6 +44,27 @@ public class PullRequestService {
 
     public PullRequestService(GitHubApi github) {
         this.github = github;
+    }
+
+    /**
+     * The repo's CODEOWNERS file on the PR's base branch, as {text, path}, or {null, null} when there is none.
+     * Best effort: a missing or unreadable file never stops the review.
+     */
+    String[] codeowners(String owner, String repo, String baseRef, String userToken) {
+        for (String path : CODEOWNERS_PATHS) {
+            try {
+                String query = baseRef.isEmpty() ? "" : "?ref=" + java.net.URLEncoder.encode(baseRef, java.nio.charset.StandardCharsets.UTF_8);
+                JsonNode file = github.page("/repos/" + owner + "/" + repo + "/contents/" + path + query, userToken).body();
+                if (!"file".equals(file.path("type").asString("")) || file.path("size").asInt(0) > MAX_CODEOWNERS_BYTES) continue;
+                byte[] bytes = java.util.Base64.getMimeDecoder().decode(file.path("content").asString(""));
+                return new String[]{new String(bytes, java.nio.charset.StandardCharsets.UTF_8), path};
+            } catch (GitHubApi.GitHubException e) {
+                if (e.status() != 404) break; // rate limit or outage: skip ownership rather than fail
+            } catch (Exception e) {
+                break;
+            }
+        }
+        return new String[]{null, null};
     }
 
     public PullRequest load(String owner, String repo, int number, String userToken) throws Exception {
@@ -60,6 +87,9 @@ public class PullRequestService {
             if (batch.size() < 100) break;
         }
 
+        String baseRef = pr.path("base").path("ref").asString("");
+        String[] owners = codeowners(owner, repo, baseRef, userToken);
+
         PullRequest result = new PullRequest(
                 owner + "/" + repo,
                 number,
@@ -76,7 +106,9 @@ public class PullRequestService {
                 pr.path("additions").asInt(0),
                 pr.path("deletions").asInt(0),
                 pr.path("changed_files").asInt(files.size()),
-                files);
+                files,
+                owners[0],
+                owners[1]);
         if (userToken == null) cache.put(key, new Cached(result, Instant.now()));
         return result;
     }
