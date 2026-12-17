@@ -12,7 +12,7 @@ function PrivateReposHint() {
   return (
     <button className="btn btn--ghost btn--sm status__action" onClick={go}>
       <Lock size={14} />
-      {me.signedIn && me.canUsePro ? 'Connect private repos' : 'Private repos are in Pro'}
+      {me.signedIn && me.canUsePro ? 'Connect private repos' : 'Private repos are on the Team plan'}
     </button>
   );
 }
@@ -26,7 +26,6 @@ export function normalizeRepoUrl(raw: string): string {
   return t;
 }
 
-const shortName = (url: string) => url.replace(/^https?:\/\/(www\.)?github\.com\//, '').replace(/\.git$|\/+$/g, '');
 
 /**
  * The repository search in the header (Explore). Accepts owner/name or a GitHub URL. While a repo is being
@@ -54,13 +53,15 @@ export function RepoInput({
   onHelp?: () => void;
 }) {
   const [expanded, setExpanded] = useState(false);
-  const [url, setUrl] = useState(() => new URLSearchParams(window.location.search).get('repo') ?? '');
+  const [url, setUrl] = useState(() => {
+    const params = new URLSearchParams(window.location.search);
+    return params.get('pr') ?? params.get('repo') ?? '';
+  });
+  // The app parses pull request links and updates the address bar itself.
   const go = (raw: string) => {
-    const target = normalizeRepoUrl(raw);
-    if (!target) return;
-    window.history.replaceState(null, '', `?repo=${encodeURIComponent(shortName(target))}`);
+    if (!raw.trim()) return;
     setExpanded(false);
-    onCompose(target);
+    onCompose(raw.trim());
   };
   const busy = phase === 'connecting' || phase === 'analysing';
   const showProgress = progress !== null && phase === 'analysing';
@@ -104,8 +105,8 @@ export function RepoInput({
           className="input"
           value={url}
           onChange={(e) => setUrl(e.target.value)}
-          placeholder="owner/repository or GitHub URL"
-          aria-label="GitHub repository"
+          placeholder="owner/repo or a pull request link"
+          aria-label="GitHub repository or pull request"
           spellCheck={false}
           autoCapitalize="none"
           autoFocus={collapsible}

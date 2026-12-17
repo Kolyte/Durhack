@@ -1,28 +1,26 @@
-import { Code2, Lock, Share2, Swords, Tag } from 'lucide-react';
+import { Code2, Lock, Share2, Tag } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from '../state/account';
-import { RecordButton } from './RecordButton';
 
-/** Share a repo's Sonyx page (with a rich link preview) or grab a README badge for it. */
+/** Share a repo's map with teammates (with a rich link preview), embed it in docs, or add a README badge. */
 export function ShareBar({ repoName, score, privateRepo = false }: { repoName: string; score: number; privateRepo?: boolean }) {
   const [badgeOpen, setBadgeOpen] = useState(false);
   const [embedOpen, setEmbedOpen] = useState(false);
   const origin = window.location.origin;
   const link = `${origin}/r/${repoName}`;
-  const badge = `[![Listen on Sonyx](${origin}/badge/${repoName}.svg)](${link})`;
+  const badge = `[![Architecture map on Sonyx](${origin}/badge/${repoName}.svg)](${link})`;
   const embed = `<iframe src="${origin}/?repo=${repoName}&embed=1" width="720" height="420" style="border:0;border-radius:12px" allow="autoplay; fullscreen" loading="lazy" title="${repoName} on Sonyx"></iframe>`;
 
   if (privateRepo) {
     return (
       <div className="sharebar">
-        <RecordButton repoName={repoName} />
-        <p className="note sharebar__private"><Lock size={13} /> Private repo: not ranked, and sharing links, badges and embeds are off.</p>
+        <p className="note sharebar__private"><Lock size={13} /> Private repo: public share links, badges and embeds are off.</p>
       </div>
     );
   }
 
   const share = async () => {
-    const text = `${repoName} scores ${score.toFixed(1)} on Sonyx. Hear what its code sounds like.`;
+    const text = `Architecture map of ${repoName} (Code DNA ${score.toFixed(0)}): modules, dependencies and hotspots.`;
     try {
       if (navigator.share) {
         await navigator.share({ title: `${repoName} on Sonyx`, text, url: link });
@@ -48,10 +46,6 @@ export function ShareBar({ repoName, score, privateRepo = false }: { repoName: s
       <button className="btn btn--primary btn--sm" onClick={() => void share()}>
         <Share2 size={14} /> Share
       </button>
-      <RecordButton repoName={repoName} />
-      <a className="btn btn--ghost btn--sm" href={`/battle.html?a=${encodeURIComponent(repoName)}`}>
-        <Swords size={14} /> Battle
-      </a>
       <button className="btn btn--ghost btn--sm" onClick={() => (setEmbedOpen(!embedOpen), setBadgeOpen(false))} aria-expanded={embedOpen}>
         <Code2 size={14} /> Embed
       </button>
@@ -72,7 +66,7 @@ export function ShareBar({ repoName, score, privateRepo = false }: { repoName: s
           >
             Copy embed code
           </button>
-          <p className="note">A live 3D player with the music, for your docs, blog or portfolio.</p>
+          <p className="note">A live, interactive map for your README, wiki or onboarding docs.</p>
         </div>
       )}
       {badgeOpen && (
@@ -82,7 +76,7 @@ export function ShareBar({ repoName, score, privateRepo = false }: { repoName: s
           <button className="btn btn--accent btn--sm" onClick={() => void copyBadge()}>
             Copy Markdown
           </button>
-          <p className="note">Shows your Code DNA score and leaderboard rank, and links people straight to the music.</p>
+          <p className="note">Shows the Code DNA score and links teammates straight to the map.</p>
         </div>
       )}
     </div>

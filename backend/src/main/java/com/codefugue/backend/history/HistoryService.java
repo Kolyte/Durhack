@@ -1,6 +1,6 @@
 package com.codefugue.backend.history;
 
-import com.codefugue.backend.wrapped.GitHubApi;
+import com.codefugue.backend.github.GitHubApi;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.JsonNode;
 

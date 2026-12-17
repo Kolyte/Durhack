@@ -14,15 +14,15 @@ import { Starfield } from './Starfield';
 import { GalaxyWorld } from './worlds/GalaxyWorld';
 import { TreeWorld } from './worlds/TreeWorld';
 import { CityWorld } from './worlds/CityWorld';
-import { skinDef, styleId, worldDef, type SkinDef } from '../cosmetics/catalog';
+import { DEFAULT_LOADOUT, skinDef, styleId, worldDef, type SkinDef } from '../cosmetics/catalog';
 import { windowTexture } from '../cosmetics/windows';
-import { activeLook, shopStore } from '../state/shop';
 import { historyStore } from '../state/history';
 import { useStoreSelector } from '../state/store';
 import { ShootingStars } from './ShootingStars';
 import { LabelProjector } from './HubLabels';
 import type { CityPlan, Layout } from './layouts';
 import { metricValue, PALETTE, rampColor, ROLE_TINT } from './palette';
+import { CHANGE_COLORS, changeColorKey, type ReviewImpact } from '../model/review';
 import { DependencyCable } from './shapes/DependencyCable';
 import { DirectoryHub } from './shapes/DirectoryHub';
 import { FileShape } from './shapes/FileShape';
@@ -41,6 +41,8 @@ interface Props {
   onTourInterrupt: () => void;
   /** The city's streets/parks/river, kept mounted (hidden) in other views so switching back is instant. */
   cityPlan: CityPlan | undefined;
+  /** A pull request laid over the map (changed files and their dependents), or null. */
+  review?: Pick<ReviewImpact, 'status' | 'impacted'> | null;
 }
 
 // Phones and tablets: fewer background stars.
@@ -138,21 +140,19 @@ function ShaderWarmup({ token }: { token: string }) {
   return null;
 }
 
-export function CodeSculpture({ model, layout, mode, overlay, selectedId, activeGroup, tour, onSelect, onHover, onTourInterrupt, cityPlan }: Props) {
+export function CodeSculpture({ model, layout, mode, overlay, selectedId, activeGroup, tour, onSelect, onHover, onTourInterrupt, cityPlan, review = null }: Props) {
   const selected = selectedId ? model.files.get(selectedId) : undefined;
   const related = useMemo(
     () => new Set(selected ? [...selected.deps, ...selected.dependents] : []),
     [selected],
   );
 
-  // The look from the shop (saved, or being tried on). Skins, styles and worlds apply to Code City.
-  const skinId = useStoreSelector(shopStore, (s) => activeLook(s).skin);
-  const style = styleId(useStoreSelector(shopStore, (s) => activeLook(s).style));
-  const worldId = useStoreSelector(shopStore, (s) => activeLook(s).world);
-  const skin = skinDef(skinId);
+  // One clean, consistent look for Code City (the theme catalogue is kept for future team branding).
+  const skin = skinDef(DEFAULT_LOADOUT.skin);
+  const style = styleId(DEFAULT_LOADOUT.style);
   // Cables are hidden during the time-lapse (their ends may not exist yet).
   const historyOn = useStoreSelector(historyStore, (s) => s.open && !!s.data);
-  const world = worldDef(worldId);
+  const world = worldDef(DEFAULT_LOADOUT.world);
   const city = mode === 'city';
   const ramp = city ? skin.ramp : null;
 
@@ -164,8 +164,16 @@ export function CodeSculpture({ model, layout, mode, overlay, selectedId, active
       const tint = !custom && overlay === 'complexity' ? ROLE_TINT[f.kind] : undefined;
       out.set(f.id, { color: tint ? new THREE.Color(tint) : custom ? rampFrom(custom, metric) : rampColor(metric), metric });
     }
+    // Reviewing a pull request: changed files glow by status, their dependents in lavender, the rest go quiet.
+    if (review) {
+      for (const f of model.files.values()) {
+        const st = review.status.get(f.id);
+        const key = st ? changeColorKey(st) : review.impacted.has(f.id) ? 'impacted' : 'unchanged';
+        out.set(f.id, { color: new THREE.Color(CHANGE_COLORS[key]), metric: st ? 1 : key === 'impacted' ? 0.55 : 0 });
+      }
+    }
     return out;
-  }, [model, overlay, ramp]);
+  }, [model, overlay, ramp, review]);
   const bg = city ? world.background : PALETTE.bg;
   const fogColor = city ? world.fog : PALETTE.bg;
 
@@ -240,7 +248,9 @@ export function CodeSculpture({ model, layout, mode, overlay, selectedId, active
         const c = colors.get(f.id);
         if (!l || !c) return null;
         const emphasis = !selected
-          ? 'normal'
+          ? review && !review.status.has(f.id) && !review.impacted.has(f.id)
+            ? 'dim'
+            : 'normal'
           : f.id === selected.id
             ? 'selected'
             : related.has(f.id)
@@ -265,14 +275,16 @@ export function CodeSculpture({ model, layout, mode, overlay, selectedId, active
 
       {!historyOn && model.edges.map((e) => {
         const touches = !!selected && (e.sourceId === selected.id || e.targetId === selected.id);
+        // While reviewing, the cables into changed files are the blast radius: keep them lit.
+        const reviewEdge = !selected && !!review && (review.status.has(e.sourceId) || review.status.has(e.targetId));
         return (
           <DependencyCable
             key={`${e.sourceId}->${e.targetId}`}
             sourceId={e.sourceId}
             targetId={e.targetId}
             mode={mode}
-            highlight={touches}
-            dimmed={!!selected && !touches}
+            highlight={touches || reviewEdge}
+            dimmed={selected ? !touches : !!review && !reviewEdge}
           />
         );
       })}

@@ -4,7 +4,6 @@ import com.codefugue.backend.account.AppUser;
 import com.codefugue.backend.account.UserRepository;
 import org.junit.jupiter.api.Test;
 
-import com.codefugue.backend.shop.ShopService;
 
 import java.time.Instant;
 
@@ -24,8 +23,7 @@ class BillingServiceTest {
     private final BillingSettings settings = new BillingSettings("sk_test_x", "price_123", WEBHOOK_SECRET, "£4 / month", "", "gbp");
     private final StripeGateway stripe = mock(StripeGateway.class);
     private final UserRepository users = mock(UserRepository.class);
-    private final ShopService shop = mock(ShopService.class);
-    private final BillingService billing = new BillingService(settings, stripe, users, shop);
+    private final BillingService billing = new BillingService(settings, stripe, users);
 
     private static AppUser user(String customer, String status) {
         return new AppUser(7, 42, "octocat", "Octo Cat", null, "octo@example.com", customer, null, status, null);
@@ -95,7 +93,7 @@ class BillingServiceTest {
 
     @Test
     void everythingIsDisabledWithoutKeys() {
-        BillingService off = new BillingService(new BillingSettings("", "", "", "", "", ""), stripe, users, shop);
+        BillingService off = new BillingService(new BillingSettings("", "", "", "", "", ""), stripe, users);
         assertEquals(503, assertThrows(BillingException.class, () -> off.checkoutUrl(user(null, null), "x")).status());
         assertEquals(503, assertThrows(BillingException.class, () -> off.handleWebhook("{}", "")).status());
     }

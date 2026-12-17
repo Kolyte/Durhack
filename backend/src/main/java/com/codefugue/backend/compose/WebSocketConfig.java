@@ -23,6 +23,8 @@ import com.codefugue.backend.account.AccountService;
 import org.springframework.beans.factory.annotation.Value;
 
 import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Set;
 
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -53,18 +55,27 @@ public class WebSocketConfig implements WebSocketConfigurer {
         var registration = registry.addHandler(new TextWebSocketHandler() {
             @Override
             protected void handleTextMessage(WebSocketSession session, TextMessage message) {
-                String repoUrl = mapper.readTree(message.getPayload()).path("repoUrl").asString();
+                var request = mapper.readTree(message.getPayload());
+                String repoUrl = request.path("repoUrl").asString();
+                // Pull request review: read the PR's head commit and keep its changed files on the map.
+                String ref = request.path("ref").asString("");
+                Set<String> focus = new HashSet<>();
+                request.path("focus").forEach(p -> {
+                    if (focus.size() < 500 && p.isString() && p.asString().length() <= 300) focus.add(p.asString());
+                });
                 // Pro subscribers (signed in via the session cookie on the handshake) get bigger repos analysed.
                 int maxFiles = accounts.isProSubscriber(session.getPrincipal())
                         ? GitHubAnalyzerService.PRO_MAX_CODE_FILES : GitHubAnalyzerService.MAX_CODE_FILES;
                 AtomicReference<ComposeEvent.RepoTree> tree = new AtomicReference<>();
                 // Private repos: the user's own token, captured at the handshake (Pro, opted in).
                 String userToken = (String) session.getAttributes().get(PRIVATE_TOKEN);
-                Thread.startVirtualThread(() -> analyzer.analyzeAndStream(repoUrl, maxFiles, userToken, event -> {
+                Thread.startVirtualThread(() -> analyzer.analyzeAndStream(repoUrl, maxFiles, userToken, ref.isBlank() ? null : ref, focus, event -> {
                     // Remember finished public analyses so the browser may submit their scores to the ranking.
-                    // Private repos are never ranked (their names must not leak).
+                    // Private repos are never ranked (their names must not leak), and a pull request's head
+                    // commit isn't the repo's own state, so reviews don't count either.
                     if (event instanceof ComposeEvent.RepoTree t) tree.set(t);
-                    if (event instanceof ComposeEvent.CompositionReady && tree.get() != null && !tree.get().privateRepo()) {
+                    if (event instanceof ComposeEvent.CompositionReady && tree.get() != null && !tree.get().privateRepo()
+                            && ref.isBlank()) {
                         recentAnalyses.markFinished(tree.get().repoName(), tree.get().stars(), tree.get().totalCodeFiles());
                     }
                     try {

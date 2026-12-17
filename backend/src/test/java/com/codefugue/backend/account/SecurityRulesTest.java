@@ -102,22 +102,6 @@ class SecurityRulesTest {
             mvc.perform(get("/api/rankings/featured")).andExpect(status().isOk()).andExpect(content().json("[]"));
         }
 
-        @Test
-        void shopCatalogueIsPublicAndUnlockedInDemoMode() throws Exception {
-            mvc.perform(get("/api/shop")).andExpect(status().isOk())
-                    .andExpect(jsonPath("$.demo", is(true)))
-                    .andExpect(jsonPath("$.items[?(@.id == 'skin.matrix')].owned", contains(true)));
-        }
-
-        @Test
-        void shopPurchasesAndLoadoutNeedSignIn() throws Exception {
-            mvc.perform(post("/api/shop/checkout").with(csrf()).contentType(MediaType.APPLICATION_JSON).content("{\"itemId\":\"skin.gold\"}"))
-                    .andExpect(status().isUnauthorized());
-            mvc.perform(put("/api/shop/loadout").with(csrf()).contentType(MediaType.APPLICATION_JSON).content("{}"))
-                    .andExpect(status().isUnauthorized());
-            mvc.perform(post("/api/shop/checkout").contentType(MediaType.APPLICATION_JSON).content("{\"itemId\":\"skin.gold\"}"))
-                    .andExpect(status().isForbidden()); // no CSRF token
-        }
     }
 
     /** Stripe configured: Gemini needs Pro. */

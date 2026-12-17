@@ -3,7 +3,7 @@ import { X } from 'lucide-react';
 
 const GROUPS: [string, [string[], string][]][] = [
   ['Explore', [[['Ctrl', 'K'], 'Find a file'], [['1'], 'Code City'], [['2'], 'Galaxy'], [['3'], 'Code Tree'], [['Esc'], 'Close details']]],
-  ['Music', [[['Space'], 'Play or pause'], [['T'], 'Start or pause the guided tour'], [['←', '→'], 'Previous or next section (tour)']]],
+  ['Tour and sound', [[['Space'], 'Play or pause the soundtrack'], [['T'], 'Start or pause the guided tour'], [['←', '→'], 'Previous or next section (tour)']]],
   ['Camera', [[['Drag'], 'Orbit'], [['Scroll'], 'Zoom'], [['Right-drag'], 'Pan']]],
 ];
 

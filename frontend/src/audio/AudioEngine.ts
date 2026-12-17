@@ -64,7 +64,8 @@ Tone.setContext(new Tone.Context({ latencyHint: 'playback', lookAhead: 0.2 }));
 export const engineStore = createStore<EngineState>({
   preset: 'ambient',
   volume: 0.8,
-  muted: false,
+  // Sound is an optional layer: the map and tour run silently until you unmute.
+  muted: true,
   tempo: PRESETS.ambient.tempo,
   reverb: PRESETS.ambient.reverb,
   energy: 0.45,

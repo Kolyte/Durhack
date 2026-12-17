@@ -6,12 +6,13 @@ import type { RepoMeta } from '../types';
 type Key = keyof typeof DNA_LABELS;
 const KEYS = Object.keys(DNA_LABELS) as Key[];
 
+/** What each axis means when you're reviewing or onboarding onto the code. */
 const EFFECT: Record<Key, string> = {
-  complexity: 'wider melodic leaps',
-  connectivity: 'richer chords, more cables',
-  modularity: 'more separated clusters',
-  concurrency: 'busier arpeggios',
-  size: 'denser arrangement',
+  complexity: 'branch-heavy code that needs careful review',
+  connectivity: 'how tightly files depend on each other',
+  modularity: 'how cleanly folders separate concerns',
+  concurrency: 'async and threaded code',
+  size: 'how big the codebase is',
 };
 
 function Radar({ dna }: { dna: CodeDna }) {
@@ -55,7 +56,7 @@ export function MetricsPanel({ dna, meta, embedded = false }: { dna: CodeDna; me
           <div className="eyebrow">Code DNA</div>
           <div className="dna__repo">{meta?.repoName ?? '—'}</div>
         </div>
-        <div className="dna__score" title="Sonyx score: the average of the five Code DNA axes (same as the leaderboard)">
+        <div className="dna__score" title="Code DNA score: the average of the five axes below. It describes the codebase; higher isn't better or worse.">
           <span className="dna__score-value">{score.toFixed(1)}</span>
           <span className="dna__score-label">score</span>
         </div>
@@ -80,7 +81,7 @@ export function MetricsPanel({ dna, meta, embedded = false }: { dna: CodeDna; me
           </ul>
           {meta && (
             <p className="note">
-              {meta.stars.toLocaleString()} stars · {dna.analyzedCodeFiles} source files analysed
+              {meta.stars.toLocaleString()} stars · {dna.analyzedCodeFiles} source files mapped
             </p>
           )}
           {meta && <ShareBar repoName={meta.repoName} score={score} privateRepo={meta.privateRepo} />}

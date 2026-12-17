@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pause, Play, Route, Volume2, X } from 'lucide-react';
 import { LogoMark } from './components/Logo';
-import { submitRanking } from './api/rankings';
+import { submitHealth } from './api/health';
 import { audioEngine, engineStore } from './audio/AudioEngine';
-import { PRESETS, type PresetId } from './audio/presets';
 import { FileInspector } from './components/FileInspector';
 import { HoverTooltip } from './components/HoverTooltip';
 import { hoverStore } from './state/hover';
@@ -18,13 +17,13 @@ import { rememberRepo } from './state/recent';
 import { sonyxScore } from './model/codeDna';
 import { SiteHeader } from './components/SiteHeader';
 import { PricingModal } from './components/PricingModal';
-import { RepoInput } from './components/RepoInput';
+import { normalizeRepoUrl, RepoInput } from './components/RepoInput';
+import { ReviewPanel } from './components/ReviewPanel';
+import { computeReviewImpact, parsePullRequestUrl } from './model/review';
+import { clearReview, loadPullRequest, reviewStore } from './state/review';
 import { Toast } from './components/Toast';
-import { ShopPanel } from './components/ShopPanel';
 import { HistoryPanel } from './components/HistoryPanel';
 import { closeHistory, openHistory } from './state/history';
-import { RecordingIndicator } from './components/RecordButton';
-import { initShop, openShop, shopStore } from './state/shop';
 import { initAccount } from './state/account';
 import { TourGuide } from './components/TourGuide';
 import { ViewControls } from './components/ViewControls';
@@ -39,24 +38,29 @@ import { CodeSculpture } from './visualization/CodeSculpture';
 import { computeLayout } from './visualization/layouts';
 import { HubLabelLayer } from './visualization/HubLabels';
 
+/** Keeps the address bar shareable: ?repo=owner/name or ?pr=owner/name/pull/123. */
+function setQuery(params: Record<string, string>) {
+  const next = new URLSearchParams(params);
+  // Embedded maps keep their embed flag.
+  const embed = new URLSearchParams(window.location.search).get('embed');
+  if (embed) next.set('embed', embed);
+  window.history.replaceState(null, '', `${window.location.pathname}?${next.toString().replace(/%2F/g, '/')}`);
+}
+
 export default function App() {
-  const { nodes, edges, meta, phase, status, compose } = useComposeStream();
+  const { nodes, edges, meta, phase, status, compose, fail, preparing } = useComposeStream();
   const [mode, setMode] = useState<ViewMode>('city');
-  // Trying on or equipping a shop item shows Code City, where skins, buildings and worlds apply.
-  const showCity = useStoreSelector(shopStore, (s) => s.showCity);
-  useEffect(() => {
-    if (showCity) setMode('city');
-  }, [showCity]);
   const [overlay, setOverlay] = useState<MetricOverlay>('complexity');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [tour, setTour] = useState<TourState>('off');
   const compact = useMediaQuery(COMPACT_QUERY);
   /** Phones: which control sheet is open above the bottom bar. */
-  const [sheet, setSheet] = useState<'view' | 'music' | 'dna' | null>(null);
+  const [sheet, setSheet] = useState<'review' | 'view' | 'music' | 'dna' | null>(null);
   const playing = useStoreSelector(engineStore, (e) => e.playing);
+  const muted = useStoreSelector(engineStore, (e) => e.muted);
   const chord = useStoreSelector(engineStore, (e) => e.chord);
   const sectionTitle = useStoreSelector(engineStore, (e) =>
-    e.mode === 'analysing' ? 'Listening to the analysis…' : (e.sections[e.sectionIndex]?.title ?? ''),
+    e.mode === 'analysing' ? 'Mapping…' : (e.sections[e.sectionIndex]?.title ?? ''),
   );
   // Only re-render App when the active directory changes, not on every bar/chord (that blocked audio).
   const activeGroup = useStoreSelector(engineStore, (e) =>
@@ -76,37 +80,75 @@ export default function App() {
   );
   const layout = otherLayout ?? cityLayout;
 
-  useEffect(() => void initAccount().then(initShop), []);
+  // Pull request review: the PR laid over the map (changed files, blast radius, riskiest changes).
+  const pr = useStoreSelector(reviewStore, (s) => s.pr);
+  const highlightChanges = useStoreSelector(reviewStore, (s) => s.highlight);
+  const impact = useMemo(() => (pr && model.files.size > 0 ? computeReviewImpact(model, pr) : null), [pr, model]);
+
+  useEffect(() => void initAccount(), []);
   useEffect(() => audioEngine.setModel(model, dna), [model, dna]);
 
-  // When analysis finishes, switch from the "listening" intro to the full composition.
+  // When analysis finishes, load the tour (and its optional soundtrack).
   const composedFor = useRef<string | null>(null);
   useEffect(() => {
     if (phase === 'ready' && meta && composedFor.current !== meta.repoName && model.files.size > 0) {
       composedFor.current = meta.repoName;
       audioEngine.loadComposition(model, dna);
-      if (!meta.privateRepo) {
-        void submitRanking(meta, dna);
+      // A pull request's head commit isn't the repo's own state, so it doesn't update the badge.
+      if (!meta.privateRepo && !reviewStore.get().pr) {
+        void submitHealth(meta, dna);
         rememberRepo(meta.repoName, sonyxScore(dna));
       }
     }
   }, [phase, meta, model, dna]);
 
+  /** Opens a repository ("owner/name", a GitHub URL) or a pull request link, and keeps the address shareable. */
   const onCompose = useCallback(
-    (url: string, fromGesture = true) => {
+    async (input: string, fromGesture = true) => {
       composedFor.current = null;
       setSelectedId(null);
       setTour('off');
       setSheet(null);
-      void compose(url, fromGesture);
+      const prRef = parsePullRequestUrl(input);
+      if (!prRef) {
+        clearReview();
+        const url = normalizeRepoUrl(input);
+        setQuery({ repo: url.replace(/^https?:\/\/(www\.)?github\.com\//, '').replace(/\.git$|\/+$/g, '') });
+        void compose(url, fromGesture);
+        return;
+      }
+      setQuery({ pr: `${prRef.repo}/pull/${prRef.number}` });
+      // Unlock audio now, while we're still inside the click (loading the PR first would lose the gesture).
+      if (fromGesture) void audioEngine.unlock().catch(() => undefined);
+      preparing(`Loading pull request #${prRef.number}…`);
+      try {
+        const loaded = await loadPullRequest(prRef);
+        setMode('city');
+        void compose(`https://github.com/${prRef.repo}`, false, {
+          ref: loaded.headSha || undefined,
+          focus: loaded.files.filter((f) => f.status !== 'removed').map((f) => f.path),
+        });
+      } catch (e) {
+        fail(e instanceof Error ? e.message : "Couldn't load the pull request");
+      }
     },
-    [compose],
+    [compose, fail, preparing],
   );
 
-  // The tab title names the open repository (useful with several tabs, and in browser history).
+  const onCloseReview = useCallback(() => {
+    clearReview();
+    setSheet(null);
+    if (meta) setQuery({ repo: meta.repoName });
+  }, [meta]);
+
+  // The tab title names the open repository or pull request (useful with several tabs, and in browser history).
   useEffect(() => {
-    document.title = meta?.repoName ? `${meta.repoName} · Sonyx` : 'Sonyx: see and hear any codebase';
-  }, [meta?.repoName]);
+    document.title = pr
+      ? `#${pr.number} ${pr.title} · Sonyx`
+      : meta?.repoName
+        ? `${meta.repoName} · Sonyx`
+        : 'Sonyx: architecture maps and pull request review';
+  }, [meta?.repoName, pr]);
 
   // Time-lapse: watch the city grow through the repo's history (closes when another repo is composed).
   const onHistory = useCallback(() => {
@@ -117,20 +159,16 @@ export default function App() {
   }, [meta, model]);
   useEffect(() => closeHistory, [meta?.repoName]);
 
-  // Opened from the leaderboard or a shared link (?repo=owner/name): compose straight away.
-  // Browsers only allow sound after a user gesture, so until the first click we show a hint
-  // and the music starts on that click.
+  // Opened from a shared link (?repo=owner/name or ?pr=owner/name/pull/123): open it straight away.
+  // Browsers only allow sound after a user gesture, so audio (off by default) unlocks on the first click.
   const [needsSound, setNeedsSound] = useState(false);
   const autoComposed = useRef(false);
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const repo = params.get('repo');
-    if (!repo || autoComposed.current) return;
+    const target = params.get('pr') ?? params.get('repo');
+    if (!target || autoComposed.current) return;
     autoComposed.current = true;
-    // Links from Sonyx Wrapped pick the music style too (?preset=techno).
-    const preset = params.get('preset');
-    if (preset && preset in PRESETS) audioEngine.setPreset(preset as PresetId);
-    onCompose(repo.startsWith('http') ? repo : `https://github.com/${repo}`, false);
+    void onCompose(target, false);
     // Some browsers allow audio here (e.g. after interacting with the site); only hint if they don't.
     audioEngine.unlock().then(() => setNeedsSound(false), () => {});
     setTimeout(() => setNeedsSound(!engineStore.get().ready), 400);
@@ -248,6 +286,7 @@ export default function App() {
             onHover={onHover}
             onTourInterrupt={onTourInterrupt}
             cityPlan={cityLayout.city}
+            review={highlightChanges ? impact : null}
           />
         ) : (
           <div className="embed__loading">
@@ -257,7 +296,7 @@ export default function App() {
         )}
         {hasRepo && <HubLabelLayer groups={model.groups} activeKey={activeGroup ?? selected?.group ?? null} />}
         {hasRepo && <HoverTooltip model={model} />}
-        {needsSound && (
+        {needsSound && !muted && (
           <div className="sound-hint panel" role="status">
             <Volume2 size={16} /> Tap to play
           </div>
@@ -282,6 +321,7 @@ export default function App() {
           onHover={onHover}
           onTourInterrupt={onTourInterrupt}
           cityPlan={cityLayout.city}
+          review={highlightChanges ? impact : null}
         />
       ) : (
         <Landing phase={phase} status={status} onOpen={onCompose} />
@@ -289,13 +329,13 @@ export default function App() {
 
       {hasRepo && <HubLabelLayer groups={model.groups} activeKey={activeGroup ?? selected?.group ?? null} />}
 
-      {needsSound && (
+      {needsSound && !muted && (
         <div className="sound-hint panel" role="status">
           <Volume2 size={16} /> Click anywhere to turn on the sound
         </div>
       )}
 
-      <SiteHeader active="explore" floating onShop={openShop}>
+      <SiteHeader active={pr ? 'review' : 'explore'} floating>
         {/* The landing page has its own big search; the header search appears once a repo is open. */}
         {(hasRepo || phase === 'analysing') && (
           <RepoInput
@@ -313,19 +353,29 @@ export default function App() {
       <PricingModal />
       {finder && <FileFinder model={model} onClose={() => setFinder(false)} onPick={onSelect} />}
       <ShortcutsHelp open={help} onClose={() => setHelp(false)} />
-      <ShopPanel />
       <HistoryPanel />
       {hasRepo && phase === 'ready' && !selected && <FirstVisitHint />}
-      <RecordingIndicator />
       <Toast />
 
       {/* One FileInspector for both layouts (on phones the CSS turns it into a bottom sheet). */}
       {hasRepo && (
         <>
-          {!compact && <MetricsPanel dna={dna} meta={meta} />}
+          {!compact &&
+            (pr && impact ? (
+              <ReviewPanel pr={pr} impact={impact} onSelect={onSelect} onClose={onCloseReview} />
+            ) : (
+              <MetricsPanel dna={dna} meta={meta} />
+            ))}
           <HoverTooltip model={model} />
           {selected && (
-            <FileInspector file={selected} model={model} meta={meta} onSelect={setSelectedId} onClose={() => setSelectedId(null)} />
+            <FileInspector
+              file={selected}
+              model={model}
+              meta={meta}
+              onSelect={setSelectedId}
+              onClose={() => setSelectedId(null)}
+              change={impact ? { file: impact.files.find((f) => f.mapped && f.path === selected.id), impacted: impact.impacted.has(selected.id) } : null}
+            />
           )}
         </>
       )}
@@ -371,6 +421,9 @@ export default function App() {
               )}
               {sheet === 'music' && <PlaybackControls embedded canPlay={hasRepo} />}
               {sheet === 'dna' && <MetricsPanel embedded dna={dna} meta={meta} />}
+              {sheet === 'review' && pr && impact && (
+                <ReviewPanel embedded pr={pr} impact={impact} onSelect={onSelect} onClose={onCloseReview} />
+              )}
             </div>
           ) : null}
           <nav className="mobile-bar panel" aria-label="Controls">
@@ -378,12 +431,12 @@ export default function App() {
               <button
                 className="btn btn--round"
                 onClick={() => audioEngine.togglePlay()}
-                aria-label={playing ? 'Pause music' : 'Play music'}
+                aria-label={playing ? 'Pause the tour' : 'Play the tour'}
               >
                 {playing ? <Pause size={18} /> : <Play size={18} />}
               </button>
               <div className="now-playing">
-                <span className="now-playing__chord">{chord || '—'}</span>
+                <span className="now-playing__chord">{muted ? 'Tour' : chord || '—'}</span>
                 <span className="now-playing__section">{sectionTitle || 'Idle'}</span>
               </div>
               {tour === 'off' ? (
@@ -404,9 +457,10 @@ export default function App() {
             <div className="segmented mobile-bar__tabs" role="tablist" aria-label="Panels">
               {(
                 [
+                  ...(pr ? ([['review', 'Review']] as const) : []),
                   ['view', 'View'],
-                  ['music', 'Music'],
                   ['dna', 'Code DNA'],
+                  ['music', 'Sound'],
                 ] as const
               ).map(([id, label]) => (
                 <button

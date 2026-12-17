@@ -10,20 +10,26 @@ const WS_URL =
 
 export type Phase = 'idle' | 'connecting' | 'analysing' | 'ready' | 'error';
 
+/** Pull request review: read the PR's head commit and keep its changed files on the map. */
+export interface ComposeOptions {
+  ref?: string;
+  focus?: string[];
+}
+
 /** Owns the WebSocket to the backend and the streamed repository data. */
 export function useComposeStream() {
   const [nodes, setNodes] = useState<FileNode[]>([]);
   const [edges, setEdges] = useState<DependencyEdge[]>([]);
   const [meta, setMeta] = useState<RepoMeta | null>(null);
   const [phase, setPhase] = useState<Phase>('idle');
-  const [status, setStatus] = useState('Paste a public GitHub repo and press Compose');
+  const [status, setStatus] = useState('Paste a GitHub repository or pull request link');
   const wsRef = useRef<WebSocket | null>(null);
 
   /**
    * @param fromGesture true when called from a click. Opening a link (?repo=…) composes without one:
    *        the visuals stream in right away and the music starts on the user's first click.
    */
-  const compose = useCallback(async (repoUrl: string, fromGesture = true) => {
+  const compose = useCallback(async (repoUrl: string, fromGesture = true, options: ComposeOptions = {}) => {
     // Must start inside the click handler: browsers only allow audio after a user gesture.
     const unlocked = fromGesture ? audioEngine.unlock() : null;
     audioEngine.stop();
@@ -32,7 +38,7 @@ export function useComposeStream() {
     setEdges([]);
     setMeta(null);
     setPhase('connecting');
-    setStatus('Connecting to the Sonyx engine…');
+    setStatus('Connecting to Sonyx…');
     if (unlocked) await unlocked;
 
     const ws = new WebSocket(WS_URL);
@@ -41,7 +47,7 @@ export function useComposeStream() {
 
     ws.onopen = () => {
       setStatus('Fetching repository topology…');
-      ws.send(JSON.stringify({ repoUrl }));
+      ws.send(JSON.stringify({ repoUrl, ref: options.ref, focus: options.focus }));
     };
     ws.onerror = () => {
       if (wsRef.current !== ws) return;
@@ -74,7 +80,7 @@ export function useComposeStream() {
           break;
         case 'COMPOSITION_READY':
           setPhase('ready');
-          setStatus(`${msg.totalAnalyzed} files composed · click any shape to inspect it`);
+          setStatus(`${msg.totalAnalyzed} files mapped · click any building to inspect it`);
           ws.close();
           break;
         case 'ERROR':
@@ -86,5 +92,19 @@ export function useComposeStream() {
     };
   }, []);
 
-  return { nodes, edges, meta, phase, status, compose };
+  /** Shows an error without opening a connection (e.g. a pull request that couldn't be loaded). */
+  const fail = useCallback((message: string) => {
+    wsRef.current?.close();
+    wsRef.current = null;
+    setPhase('error');
+    setStatus(message);
+  }, []);
+
+  /** Marks the start of a multi-step open (loading a pull request before its map). */
+  const preparing = useCallback((message: string) => {
+    setPhase('connecting');
+    setStatus(message);
+  }, []);
+
+  return { nodes, edges, meta, phase, status, compose, fail, preparing };
 }

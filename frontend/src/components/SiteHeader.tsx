@@ -1,36 +1,31 @@
 import { useEffect, useRef, useState } from 'react';
-import { Compass, Disc3, Menu, ShoppingBag, Swords, Trophy, X } from 'lucide-react';
+import { Compass, GitPullRequest, Menu, X } from 'lucide-react';
 import { accountStore, loadMe } from '../state/account';
 import { AccountMenu } from './AccountMenu';
 import { Logo } from './Logo';
 import { PricingModal } from './PricingModal';
 import { Toast } from './Toast';
 
-export type Section = 'explore' | 'leaderboard' | 'battles' | 'wrapped';
+export type Section = 'explore' | 'review';
 
 const LINKS: { id: Section; label: string; href: string; icon: typeof Compass; hint: string }[] = [
-  { id: 'explore', label: 'Explore', href: '/', icon: Compass, hint: 'See and hear a repository' },
-  { id: 'leaderboard', label: 'Leaderboard', href: '/ranking.html', icon: Trophy, hint: 'Top Code DNA scores' },
-  { id: 'battles', label: 'Battles', href: '/battle.html', icon: Swords, hint: 'Two repos head to head' },
-  { id: 'wrapped', label: 'Wrapped', href: '/wrapped.html', icon: Disc3, hint: 'Your GitHub year as music' },
+  { id: 'explore', label: 'Map a repo', href: '/', icon: Compass, hint: 'See how a repository is structured' },
+  { id: 'review', label: 'Review a PR', href: '/?mode=review', icon: GitPullRequest, hint: 'See what a pull request touches' },
 ];
 
 /**
- * The header on every page: logo, the four sections, an optional middle slot (the repo search on Explore),
- * Shop and the account menu. On phones the sections move into a menu.
+ * The header: logo, the sections, an optional middle slot (the repo search once a map is open)
+ * and the account menu. On phones the sections move into a menu.
  */
 export function SiteHeader({
   active,
   children,
   floating = false,
-  onShop,
 }: {
   active: Section;
   children?: React.ReactNode;
   /** Explore: the header floats over the 3D scene instead of taking space at the top of the page. */
   floating?: boolean;
-  /** Opens the shop drawer (Explore). Elsewhere, Shop links to Explore with the shop open. */
-  onShop?: () => void;
 }) {
   const [menu, setMenu] = useState(false);
   const ref = useRef<HTMLElement>(null);
@@ -50,18 +45,6 @@ export function SiteHeader({
     };
   }, [menu]);
 
-  const shop = onShop ? (
-    <button className="btn btn--quiet site-header__shop" onClick={onShop}>
-      <ShoppingBag size={16} />
-      <span className="site-header__label">Shop</span>
-    </button>
-  ) : (
-    <a className="btn btn--quiet site-header__shop" href="/?shop=open">
-      <ShoppingBag size={16} />
-      <span className="site-header__label">Shop</span>
-    </a>
-  );
-
   return (
     <header ref={ref} className={`site-header${floating ? ' site-header--floating' : ''}`}>
       <Logo />
@@ -75,7 +58,6 @@ export function SiteHeader({
       </nav>
       <div className="site-header__slot">{children}</div>
       <div className="site-header__actions">
-        {shop}
         <AccountMenu />
         <button className="btn btn--icon site-header__menu" onClick={() => setMenu(!menu)} aria-expanded={menu} aria-label="Menu">
           {menu ? <X size={20} /> : <Menu size={20} />}
@@ -92,24 +74,6 @@ export function SiteHeader({
               </span>
             </a>
           ))}
-          <div className="site-menu__sep" />
-          {onShop ? (
-            <button role="menuitem" className="site-menu__item" onClick={() => (setMenu(false), onShop())}>
-              <ShoppingBag size={18} />
-              <span>
-                <strong>Shop</strong>
-                <small>Skins, buildings and worlds for your city</small>
-              </span>
-            </button>
-          ) : (
-            <a role="menuitem" className="site-menu__item" href="/?shop=open">
-              <ShoppingBag size={18} />
-              <span>
-                <strong>Shop</strong>
-                <small>Skins, buildings and worlds for your city</small>
-              </span>
-            </a>
-          )}
         </div>
       )}
       {/* Explore mounts these itself; other pages get them here so menu actions (upgrade, messages) work. */}

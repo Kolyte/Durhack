@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { CreditCard, Disc3, Github, Lock, LogOut, ShoppingBag, Sparkles, Unlock } from 'lucide-react';
+import { CreditCard, Github, Lock, LogOut, Sparkles, Unlock } from 'lucide-react';
 import { accountStore, connectPrivateRepos, disconnectPrivateRepos, manageSubscription, openPricing, signIn, signOut } from '../state/account';
 import { useStore } from '../state/store';
-import { openShop } from '../state/shop';
 
 /** Account control: "Sign in" when signed out, avatar + menu when signed in. */
 export function AccountMenu({ compact = false }: { compact?: boolean }) {
@@ -34,7 +33,6 @@ export function AccountMenu({ compact = false }: { compact?: boolean }) {
     );
   }
 
-  const shopHere = typeof window !== 'undefined' && window.location.pathname === '/';
   return (
     <div className="account" ref={ref}>
       <button className="account__button" onClick={() => setOpen(!open)} aria-haspopup="menu" aria-expanded={open} aria-label="Account">
@@ -43,18 +41,18 @@ export function AccountMenu({ compact = false }: { compact?: boolean }) {
         ) : (
           <span className="account__avatar account__avatar--blank">{me.login?.[0]?.toUpperCase()}</span>
         )}
-        {me.pro && <span className="account__pro">Pro</span>}
+        {me.pro && <span className="account__pro">Team</span>}
       </button>
       {open && (
         <div className="account__menu panel" role="menu">
           <div className="account__who">
             <strong>{me.name || me.login}</strong>
             <span>@{me.login}</span>
-            <span className={`plan-badge${me.pro ? ' plan-badge--pro' : ''}`}>{me.pro ? 'Pro' : 'Free plan'}</span>
+            <span className={`plan-badge${me.pro ? ' plan-badge--pro' : ''}`}>{me.pro ? 'Team plan' : 'Free plan'}</span>
           </div>
           {me.billingEnabled && !me.pro && (
             <button role="menuitem" className="btn btn--primary btn--block account__item" onClick={() => (setOpen(false), openPricing())}>
-              <Sparkles size={16} /> Upgrade to Pro
+              <Sparkles size={16} /> Upgrade to Team
             </button>
           )}
           <div className="account__items">
@@ -65,21 +63,9 @@ export function AccountMenu({ compact = false }: { compact?: boolean }) {
             ) : (
               <button role="menuitem" className="btn btn--quiet account__item" onClick={() => (setOpen(false), me.canUsePro ? connectPrivateRepos() : openPricing())}>
                 <Lock size={16} /> Connect private repos
-                {!me.canUsePro && <span className="plan-badge plan-badge--pro">Pro</span>}
+                {!me.canUsePro && <span className="plan-badge plan-badge--pro">Team</span>}
               </button>
             )}
-            {shopHere ? (
-              <button role="menuitem" className="btn btn--quiet account__item" onClick={() => (setOpen(false), openShop())}>
-                <ShoppingBag size={16} /> Shop
-              </button>
-            ) : (
-              <a role="menuitem" className="btn btn--quiet account__item" href="/?shop=open">
-                <ShoppingBag size={16} /> Shop
-              </a>
-            )}
-            <a role="menuitem" className="btn btn--quiet account__item" href={`/wrapped.html?u=${encodeURIComponent(me.login ?? '')}`}>
-              <Disc3 size={16} /> Your Wrapped
-            </a>
             {me.billingEnabled && me.hasBillingAccount && (
               <button role="menuitem" className="btn btn--quiet account__item" disabled={busy} onClick={() => manageSubscription()}>
                 <CreditCard size={16} /> Billing and subscription

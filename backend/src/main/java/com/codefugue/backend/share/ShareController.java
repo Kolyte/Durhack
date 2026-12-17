@@ -2,7 +2,6 @@ package com.codefugue.backend.share;
 
 import com.codefugue.backend.ranking.RankingEntry;
 import com.codefugue.backend.ranking.RankingRepository;
-import com.codefugue.backend.wrapped.WrappedService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.CacheControl;
@@ -15,13 +14,12 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.time.Duration;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Optional;
 
 /**
- * Sharing, for growth:
- *  - /badge/{owner}/{repo}.svg: a README badge with the repo's Code DNA score and leaderboard rank.
- *  - /r/{owner}/{repo} and /w/{login}: share links. Chat apps and social sites read their Open Graph tags
+ * Sharing a map with teammates:
+ *  - /badge/{owner}/{repo}.svg: a README badge with the repo's Code DNA score.
+ *  - /r/{owner}/{repo}: share links. Chat apps and social sites read their Open Graph tags
  *    (title, description, preview image) without running JavaScript; people are sent straight on to the app.
  *  - /og/...png: the preview images.
  */
@@ -32,11 +30,9 @@ public class ShareController {
     private static final MediaType SVG = MediaType.valueOf("image/svg+xml");
 
     private final RankingRepository rankings;
-    private final WrappedService wrapped;
 
-    public ShareController(RankingRepository rankings, WrappedService wrapped) {
+    public ShareController(RankingRepository rankings) {
         this.rankings = rankings;
-        this.wrapped = wrapped;
     }
 
     @GetMapping("/badge/{owner}/{repo}.svg")
@@ -51,18 +47,17 @@ public class ShareController {
             Optional<RankingEntry> entry = lookup(ref);
             if (entry.isPresent()) {
                 double score = entry.get().score();
-                int rank = rank(score);
-                value = String.format(Locale.ROOT, "score %.1f", score) + (rank > 0 ? " · #" + rank : "");
+                value = String.format(Locale.ROOT, "code dna %.0f", score);
                 color = score >= 70 ? "#db2777" : score >= 40 ? "#7c3aed" : "#0d9488";
             } else {
-                value = "▶ listen";
+                value = "view map";
                 color = "#0d9488";
             }
         }
         return ResponseEntity.ok()
                 .contentType(SVG)
                 .cacheControl(CacheControl.maxAge(Duration.ofHours(1)).cachePublic())
-                .body(Badge.svg("🎧 sonyx", value, color));
+                .body(Badge.svg("sonyx", value, color));
     }
 
     @GetMapping(value = "/r/{owner}/{repo}", produces = MediaType.TEXT_HTML_VALUE)
@@ -70,28 +65,13 @@ public class ShareController {
         RepoRef ref = RepoRef.parse(owner, repo);
         if (ref == null) return ResponseEntity.status(302).header("Location", "/").build();
         Optional<RankingEntry> entry = lookup(ref);
-        String title = "Hear " + ref.full() + " as music · Sonyx";
+        String title = ref.full() + " architecture map · Sonyx";
         String description = entry
-                .map(e -> String.format(Locale.ROOT, "Code DNA score %.1f. Explore %s as a 3D city, galaxy and tree, with music generated from its structure.", e.score(), ref.full()))
-                .orElse("Explore " + ref.full() + " as a 3D city, galaxy and tree, with ambient music generated from its structure.");
+                .map(e -> String.format(Locale.ROOT, "Code DNA score %.0f. See how %s is structured: modules, dependencies and hotspots on one interactive map.", e.score(), ref.full()))
+                .orElse("See how " + ref.full() + " is structured: modules, dependencies and hotspots on one interactive map.");
         String target = "/?repo=" + ref.full();
         String image = origin() + "/og/r/" + ref.full() + ".png";
         return html(page(title, description, image, origin() + "/r/" + ref.full(), target));
-    }
-
-    /** Short address printed on Wrapped share images. */
-    @GetMapping({"/wrapped", "/wrapped/"})
-    public ResponseEntity<Void> wrappedHome() {
-        return ResponseEntity.status(302).header("Location", "/wrapped.html").build();
-    }
-
-    @GetMapping(value = "/w/{login}", produces = MediaType.TEXT_HTML_VALUE)
-    public ResponseEntity<String> wrappedPage(@PathVariable String login) {
-        if (!WrappedService.validLogin(login)) return ResponseEntity.status(302).header("Location", "/wrapped.html").build();
-        String title = "@" + login + "'s Sonyx Wrapped: their GitHub year as music";
-        String description = "Top languages become genres, the biggest repo becomes the hit single. Get yours.";
-        return html(page(title, description, origin() + "/og/w/" + login + ".png", origin() + "/w/" + login,
-                "/wrapped.html?u=" + login));
     }
 
     @GetMapping("/og/r/{owner}/{repo}.png")
@@ -99,22 +79,7 @@ public class ShareController {
         RepoRef ref = RepoRef.parse(owner, repo);
         if (ref == null) return ResponseEntity.notFound().build();
         RankingEntry entry = lookup(ref).orElse(null);
-        return png(OgImages.repoCard(ref.full(), entry, entry == null ? 0 : rank(entry.score())));
-    }
-
-    @GetMapping("/og/w/{login}.png")
-    public ResponseEntity<byte[]> wrappedImage(@PathVariable String login) throws Exception {
-        if (!WrappedService.validLogin(login)) return ResponseEntity.notFound().build();
-        try {
-            Map<String, Object> w = wrapped.wrap(login);
-            @SuppressWarnings("unchecked")
-            Map<String, String> persona = (Map<String, String>) w.get("persona");
-            return png(OgImages.wrappedCard((String) w.get("login"), (String) w.get("name"), (String) w.get("genre"),
-                    persona.get("title"), (int) w.get("score"), (long) w.get("stars"), (int) w.get("repos")));
-        } catch (Exception e) {
-            // GitHub unavailable: a generic Wrapped card still makes a nice preview.
-            return png(OgImages.wrappedCard(login, "@" + login, null, null, 0, 0, 0));
-        }
+        return png(OgImages.repoCard(ref.full(), entry));
     }
 
     private Optional<RankingEntry> lookup(RepoRef ref) {
@@ -123,14 +88,6 @@ public class ShareController {
         } catch (Exception e) {
             log.debug("Leaderboard unavailable for {}: {}", ref.full(), e.getMessage());
             return Optional.empty();
-        }
-    }
-
-    private int rank(double score) {
-        try {
-            return rankings.rankOf(score);
-        } catch (Exception e) {
-            return 0;
         }
     }
 

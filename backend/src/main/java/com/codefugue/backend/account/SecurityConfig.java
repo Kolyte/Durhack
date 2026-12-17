@@ -42,12 +42,12 @@ public class SecurityConfig {
                                             LoginSuccessHandler onLogin) throws Exception {
         http
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/billing/checkout", "/api/billing/portal", "/api/shop/checkout", "/api/shop/loadout")
+                        .requestMatchers("/api/billing/checkout", "/api/billing/portal")
                         .authenticated()
                         .anyRequest().permitAll())
                 .csrf(csrf -> csrf.spa().ignoringRequestMatchers("/api/stripe/webhook"))
                 // Pages may not be framed (clickjacking), except the embeddable player (?embed=1), which
-                // shows no account, shop or payment controls.
+                // shows no account or payment controls.
                 .headers(h -> h
                         .frameOptions(f -> f.disable())
                         .addHeaderWriter(new DelegatingRequestMatcherHeaderWriter(

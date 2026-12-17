@@ -32,6 +32,10 @@ public class GitHubAnalyzerService {
     static final int MAX_DOC_FILES = 6;
     private static final int MAX_CONCURRENT_FETCHES = 12;
     private static final int MAX_EDGES_PER_FILE = 6;
+    /** At most this many changed files are forced onto the map, on top of the usual sample. */
+    static final int MAX_FOCUS_FILES = 80;
+    /** Branch names and SHAs only: the ref goes into URLs. */
+    private static final Pattern SAFE_REF = Pattern.compile("^[A-Za-z0-9._/-]{1,200}$");
 
     private static final Set<String> CODE_EXTS = Set.of(
             ".java", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".py", ".go", ".rs", ".cpp", ".cc", ".h", ".hpp",
@@ -93,13 +97,22 @@ public class GitHubAnalyzerService {
      * @param userToken    the signed-in user's GitHub token (private repos, Pro), or null for public access.
      */
     public void analyzeAndStream(String repoUrl, int maxCodeFiles, String userToken, Consumer<ComposeEvent> emit) {
+        analyzeAndStream(repoUrl, maxCodeFiles, userToken, null, Set.of(), emit);
+    }
+
+    /**
+     * @param ref        commit SHA or branch to read instead of the default branch (a pull request's head), or null.
+     * @param focusPaths files that must be on the map whatever their size (a pull request's changed files).
+     */
+    public void analyzeAndStream(String repoUrl, int maxCodeFiles, String userToken, String ref, Set<String> focusPaths,
+                                 Consumer<ComposeEvent> emit) {
         try {
             String[] parts = parseOwnerRepo(repoUrl);
             String owner = parts[0], repo = parts[1];
 
             JsonNode meta = fetchJson("https://api.github.com/repos/" + owner + "/" + repo, userToken);
             boolean privateRepo = meta.path("private").asBoolean(false);
-            String branch = meta.path("default_branch").asString("main");
+            String branch = ref != null && SAFE_REF.matcher(ref).matches() ? ref : meta.path("default_branch").asString("main");
             int stars = meta.path("stargazers_count").asInt(0);
             int bpm = Math.clamp(76 + (int) (Math.log10(stars + 1) * 4), 76, 96);
 
@@ -128,10 +141,10 @@ public class GitHubAnalyzerService {
             config.sort(byShallowThenSize);
             docs.sort(byShallowThenSize);
 
-            List<JsonNode> selected = new ArrayList<>();
-            selected.addAll(code.stream().limit(maxCodeFiles).toList());
-            selected.addAll(config.stream().limit(MAX_CONFIG_FILES).toList());
-            selected.addAll(docs.stream().limit(MAX_DOC_FILES).toList());
+            List<JsonNode> selected = new ArrayList<>(selectFocus(code, config, docs, focusPaths));
+            selected.addAll(code.stream().filter(n -> !selected.contains(n)).limit(maxCodeFiles).toList());
+            selected.addAll(config.stream().filter(n -> !selected.contains(n)).limit(MAX_CONFIG_FILES).toList());
+            selected.addAll(docs.stream().filter(n -> !selected.contains(n)).limit(MAX_DOC_FILES).toList());
 
             List<FileNode> initialNodes = new ArrayList<>();
             for (JsonNode item : selected) {
@@ -142,7 +155,7 @@ public class GitHubAnalyzerService {
                 initialNodes.add(new FileNode(path, path, dir, depth, approxLoc, 1, 0, 0, classifyRole(path), false));
             }
 
-            int sampledCode = Math.min(code.size(), maxCodeFiles);
+            int sampledCode = (int) selected.stream().filter(code::contains).count();
             emit.accept(new ComposeEvent.RepoTree(owner + "/" + repo, branch, bpm, stars, code.size(), sampledCode,
                     treeRoot.path("truncated").asBoolean(false), privateRepo, initialNodes));
 
@@ -191,6 +204,19 @@ public class GitHubAnalyzerService {
                 emit.accept(new ComposeEvent.ErrorEvent("Couldn't read that repository: " + msg));
             }
         }
+    }
+
+    /** Focused files present in the tree, in their usual order, capped so a huge PR can't blow up the map. */
+    static List<JsonNode> selectFocus(List<JsonNode> code, List<JsonNode> config, List<JsonNode> docs, Set<String> focusPaths) {
+        if (focusPaths == null || focusPaths.isEmpty()) return List.of();
+        List<JsonNode> out = new ArrayList<>();
+        for (List<JsonNode> group : List.of(code, config, docs)) {
+            for (JsonNode n : group) {
+                if (out.size() >= MAX_FOCUS_FILES) return out;
+                if (focusPaths.contains(n.path("path").asString())) out.add(n);
+            }
+        }
+        return out;
     }
 
     FileNode scanFile(FileNode base, String text) {

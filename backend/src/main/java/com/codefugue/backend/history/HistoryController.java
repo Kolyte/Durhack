@@ -3,7 +3,7 @@ package com.codefugue.backend.history;
 import com.codefugue.backend.account.AccountService;
 import com.codefugue.backend.account.GitHubTokens;
 import com.codefugue.backend.share.RepoRef;
-import com.codefugue.backend.wrapped.GitHubApi;
+import com.codefugue.backend.github.GitHubApi;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;

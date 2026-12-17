@@ -3,10 +3,10 @@ import { useEffect } from 'react';
 import { accountStore, closePricing, manageSubscription, signIn, upgrade } from '../state/account';
 import { useStore } from '../state/store';
 
-const FREE = ['Any public GitHub repo', 'City, Galaxy and Tree views', 'All 7 music styles', 'Built-in file explanations', 'Leaderboard'];
-const PRO = ['Everything in Free', 'Gemini explanations for any file', 'Video clips of your repo with its music', 'Your private repositories', 'Bigger repos: 120 source files analysed (vs 48)', 'Support Sonyx development'];
+const FREE = ['Any public repository or pull request', 'Architecture map, dependencies and hotspots', 'Pull request blast radius', 'Guided onboarding tour', 'Built-in file explanations'];
+const PRO = ['Everything in Free', 'Private repositories and pull requests', 'AI explanations for any file', 'Bigger repos: 120 source files mapped (vs 48)', 'Architecture history time-lapse', 'Priority support'];
 
-/** Free vs Pro, with the upgrade action. Payments run on Stripe Checkout (Stripe hosts the card form). */
+/** Free vs Team, with the upgrade action. Payments run on Stripe Checkout (Stripe hosts the card form). */
 export function PricingModal() {
   const { me, pricingOpen, busy } = useStore(accountStore);
 
@@ -25,9 +25,9 @@ export function PricingModal() {
           <X size={18} />
         </button>
         <h2 id="pricing-title" className="modal__title">
-          Sonyx <span className="hero__accent">Pro</span>
+          Sonyx <span className="hero__accent">Team</span>
         </h2>
-        <p className="modal__lead">Understand codebases faster with AI explanations and bigger repositories.</p>
+        <p className="modal__lead">Review pull requests and onboard engineers on your private code.</p>
         <div className="plans">
           <section className="plan">
             <h3>Free</h3>
@@ -39,8 +39,8 @@ export function PricingModal() {
             </ul>
           </section>
           <section className="plan plan--pro">
-            <h3>Pro</h3>
-            <div className="plan__price">{me.priceLabel || 'Pro'}</div>
+            <h3>Team</h3>
+            <div className="plan__price">{me.priceLabel || 'Per seat'}</div>
             <ul>
               {PRO.map((f) => (
                 <li key={f}>{f}</li>
@@ -48,7 +48,7 @@ export function PricingModal() {
             </ul>
             {me.pro ? (
               <button className="btn btn--ghost btn--block" disabled={busy} onClick={() => manageSubscription()}>
-                You're on Pro · Manage subscription
+                You're on Team · Manage subscription
               </button>
             ) : me.signedIn ? (
               <button className="btn btn--accent btn--block" disabled={busy} onClick={() => upgrade()}>

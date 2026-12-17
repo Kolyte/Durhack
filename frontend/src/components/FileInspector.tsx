@@ -9,6 +9,7 @@ import { accountStore, loadMe, openPricing } from '../state/account';
 import { cachedExplanation, explainWithGemini, GeminiError, geminiStatus, type GeminiExplanation } from '../state/gemini';
 import { useStore } from '../state/store';
 import type { RepoMeta } from '../types';
+import type { ReviewFile } from '../model/review';
 
 const ROLE_LABEL: Record<FileInfo['kind'], string> = {
   source: 'Source file',
@@ -76,7 +77,7 @@ function WhatItsFor({ file, model, meta }: { file: FileInfo; model: RepoModel; m
         <button className="btn btn--ghost btn--block btn--ai" onClick={ask} disabled={state === 'loading'}>
           {state === 'loading' ? <Loader2 size={14} className="spin" /> : <Sparkles size={14} />}
           {state === 'loading' ? 'Asking Gemini…' : 'Explain with Gemini'}
-          {!me.canUsePro && <span className="plan-badge plan-badge--pro">Pro</span>}
+          {!me.canUsePro && <span className="plan-badge plan-badge--pro">Team</span>}
         </button>
       )}
       {state === 'error' && <p className="note note--error">{error} Showing the built-in explanation.</p>}
@@ -91,14 +92,17 @@ export function FileInspector({
   meta,
   onSelect,
   onClose,
+  change,
 }: {
   file: FileInfo;
   model: RepoModel;
   meta: RepoMeta | null;
   onSelect: (id: string) => void;
   onClose: () => void;
+  /** Reviewing a pull request: how this file is affected by it. */
+  change?: { file?: ReviewFile; impacted: boolean } | null;
 }) {
-  const { preset, variant, rotation } = useStore(engineStore);
+  const { preset, variant, rotation, muted } = useStore(engineStore);
   const group = model.groupIndex.get(file.group);
   const name = file.path.split('/').pop();
   const links = [
@@ -152,18 +156,25 @@ export function FileInspector({
         </div>
       </dl>
 
+      {change && (change.file || change.impacted) && (
+        <p className={`inspector__change${change.file?.hotspot ? ' is-hotspot' : ''}`}>
+          {change.file ? (
+            <>
+              <strong>{change.file.status === 'added' ? 'Added' : change.file.status === 'renamed' ? 'Renamed' : 'Changed'} in this PR</strong>{' '}
+              <span className="add">+{change.file.additions}</span> <span className="del">−{change.file.deletions}</span>
+              {file.dependents.length > 0 && <> · {file.dependents.length} files on the map import it</>}
+              {change.file.hotspot && <> · hotspot: review carefully</>}
+            </>
+          ) : (
+            <>
+              <strong>Not changed, but depends on a change</strong> in this PR. Check it still behaves.
+            </>
+          )}
+        </p>
+      )}
+
       <WhatItsFor key={file.id} file={file} model={model} meta={meta} />
 
-      <button className="btn btn--primary btn--block" onClick={() => audioEngine.playSignature(file)}>
-        <Music2 size={15} /> Play this file's motif
-      </button>
-
-      <h3 className="panel__title">How it shapes the music</h3>
-      <ul className="explain">
-        {describeFile(file, PRESETS[preset], (group?.index ?? 0) + rotation, variant).map((l) => (
-          <li key={l}>{l}</li>
-        ))}
-      </ul>
 
       {links.length > 0 && (
         <>
@@ -175,6 +186,21 @@ export function FileInspector({
                   <span className="links__dir">{l.dir}</span> {l.id.split('/').pop()}
                 </button>
               </li>
+            ))}
+          </ul>
+        </>
+      )}
+
+      {/* Sound is optional: its details only show once it's switched on. */}
+      {!muted && (
+        <>
+          <button className="btn btn--ghost btn--block" onClick={() => audioEngine.playSignature(file)}>
+            <Music2 size={15} /> Play this file's motif
+          </button>
+          <h3 className="panel__title">How it sounds</h3>
+          <ul className="explain">
+            {describeFile(file, PRESETS[preset], (group?.index ?? 0) + rotation, variant).map((l) => (
+              <li key={l}>{l}</li>
             ))}
           </ul>
         </>

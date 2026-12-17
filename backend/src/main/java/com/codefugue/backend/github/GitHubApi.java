@@ -1,8 +1,8 @@
-package com.codefugue.backend.wrapped;
+package com.codefugue.backend.github;
 
 import tools.jackson.databind.JsonNode;
 
-/** The GitHub REST calls Wrapped makes. An interface so tests run without the network. */
+/** The GitHub REST calls the backend makes. An interface so tests run without the network. */
 public interface GitHubApi {
 
     /** GET https://api.github.com{path}; throws {@link GitHubException} on HTTP errors. */

@@ -6,13 +6,9 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   plugins: [react()],
   build: {
-    // Pages: the composer (index.html), the leaderboard (ranking.html), Sonyx Wrapped (wrapped.html) and repo battles (battle.html).
     rolldownOptions: {
       input: {
         main: resolve(__dirname, 'index.html'),
-        ranking: resolve(__dirname, 'ranking.html'),
-        wrapped: resolve(__dirname, 'wrapped.html'),
-        battle: resolve(__dirname, 'battle.html'),
       },
     },
   },
@@ -26,8 +22,7 @@ export default defineConfig({
       '/oauth2': { target: 'http://localhost:8080', changeOrigin: false },
       '/login/oauth2': { target: 'http://localhost:8080', changeOrigin: false },
       // Share links, README badges and link-preview images are served by the backend.
-      '^/(r|w)/': { target: 'http://localhost:8080' },
-      '^/wrapped/?$': { target: 'http://localhost:8080' },
+      '^/r/': { target: 'http://localhost:8080' },
       '/badge/': { target: 'http://localhost:8080' },
       '/og/': { target: 'http://localhost:8080' },
     },

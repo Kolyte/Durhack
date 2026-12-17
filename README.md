@@ -1,45 +1,41 @@
-# Sonyx 🎼
+# Sonyx
 
-**Live codebase-to-symphony & 3D architecture synthesizer — built for DurHack.**
+**Architecture maps for engineering teams: understand a codebase before you change it, and see what a pull request really touches.**
 
-Paste any public GitHub repo URL. Sonyx turns its directory structure, static complexity metrics and import graph into an interactive real-time 3D WebGL sculpture you can orbit, zoom and click like an instrument, paired with a live, scale-quantized multi-track electronic composition.
+Paste a GitHub repository and Sonyx draws it as an interactive 3D map: folders are districts, files are buildings, imports are cables. Complex and widely imported files stand out at a glance.
 
-Analysis events stream over WebSockets into a **Tone.js** engine that composes in **D Dorian** (`D E F G A B C`): chord progressions, voice-led pads and chord-aware melodies, so every codebase sounds musical rather than random.
+Paste a **pull request** link and the same map lights up what the PR changes, which files depend on those changes (the blast radius), and which changes deserve the closest look.
+
+## Who it's for
+
+- **Reviewers:** see the shape of a change before reading the diff. Which modules does it reach? What imports the files it edits? Which edits land on hotspots?
+- **New teammates:** the guided tour walks from an overview through each part of the codebase to its most connected modules. Click any file to see what it's for.
+- **Tech leads:** watch how the architecture grows over time, and share a live map in the README, wiki or onboarding docs.
 
 ## What you get
 
-- **Three views of the same repo.**
-  - *Code City*: one connected city. Directories are districts packed along a street grid with lane markings and streetlights. Gaps become parks with trees, and a river runs through the middle with bridges where the streets cross it. Files are buildings with lit windows (height = size), and imports are glowing arcs.
-  - *Galaxy*: directories are suns with coronas, and files orbit them as planets (size = connectivity), all above a slowly turning spiral galaxy with nebulae and an asteroid belt.
-  - *Code Tree*: the repo is the trunk, directories branch off it, files grow as leaves, and root-level files sit around the base like roots. It stands on a glowing forest floor with mushrooms and flowers, under a moon, with fireflies and falling petals.
-- **Shapes by file role.**
-  - In the City, a source file's building depends on its complexity: a low-rise block (simple), an office with setbacks (moderate), a tower with an antenna (complex) or a tapered spire skyscraper (very complex). Files that use concurrency get a rooftop beacon.
-  - Also in the City: modules are landmark towers with a halo ring, tests are research labs with a rooftop dish, docs are libraries with a pediment, and config files are utility houses with pyramid roofs.
-  - In the Galaxy: rocky, ocean and gas-giant planets with atmospheres (rings for async code, moons for complex code), ringed gas giants with moons for modules, space stations for tests, ice crystals for config and cratered moons for docs.
-  - In the Tree: leaf clusters, glowing fruit, crystals, flowers and buds.
-- **Metric overlay.** Colour by complexity, file size, dependencies or concurrency (teal → sky → lavender → pink).
-- **Music that fits together.** Chord progressions and chord-aware melodies stay in D Dorian, scheduled on `Tone.Transport`. There are seven presets: **Ambient** (default), **Lo-fi**, **Cinematic**, **Electronic**, **Techno**, **Deep House** and **Synthwave**.
-- **Built-in instruments, all synthesised (no samples to download or license).**
-  - 11 lead voices: glass, pluck, electric keys, mallet, bright, supersaw, kalimba, organ, flute, chip and bell.
-  - 909-style kick with sub rumble, claps, open/closed hats, a TB-303-style acid bassline, chord stabs, sidechain pumping, and a riser and crash for drops.
-- **Never quite the same.**
-  - Each repo gets its own chord progression and instrument line-up, chosen from its name.
-  - Every loop of the tour moves the instruments to different directories.
-  - Drums alternate between patterns with fills every 8 bars.
-  - Techno and house build to a breakdown → riser → drop every 32 bars.
-- **Picture and sound in sync.** A file pulses when its note plays. Directory hubs glow on chord changes and the ground pulses on the kick. When the melody follows an import, a light travels along that cable.
-- **Guided tour.** The camera moves from an overview through each directory to the most connected hub, following the composition, and layers join as it goes. On desktop, a tour card shows which stop you're on and how far through the stop the music is. Use its ‹ › buttons or stop dots, or `←` `→`, to jump between stops. On phones the card is hidden, and the bottom bar has the tour controls.
-  - Dragging, pinching or scrolling the view pauses the tour, but a plain tap doesn't.
-  - Tapping a building to inspect it pauses the tour so the camera stays put.
-  - Pausing the music pauses the tour, and resuming the tour restarts the music.
-  - When you exit, the camera glides back out to the whole scene.
-- **Works on phones.** On small screens the 3D view fills the screen. The top bar shrinks to one line once a repo is loaded, and a bottom bar holds play, the tour and View / Music / Code DNA tabs that open as sheets. The layout respects notches and home-indicator areas, and works in landscape. Touch devices also render at a lower pixel ratio without MSAA to keep the frame rate up.
-- **Shortcuts.** `Space` play/pause · `1` `2` `3` switch views · `T` start or pause the tour · `←` `→` move between tour sections · `Esc` deselect, or exit the tour. Hovering a shape shows a tooltip. Links like `?repo=owner/name` pre-fill the repo.
-- **File inspector.** Click a building to see **what it's for**: an explanation based on naming conventions, its folder, how connected it is, its complexity and its concurrency (`model/explain.ts`; it sits behind a `FileExplainer` interface so an AI explainer such as Gemini can replace it later). It also shows stats and connections, explains how the file shapes the music, and can play the file's musical signature.
-- **Code DNA.** Complexity, connectivity, modularity, concurrency and size, shown as a radar chart, with notes on what was sampled.
-- **Playback dock.** Play/pause, mute, volume, tempo, reverb, energy, instrument toggles and preset selection, all applied live.
+- **Pull request review.** Paste `github.com/owner/repo/pull/123` (or open `/?pr=owner/repo/pull/123`).
+  - The map is read at the PR's head commit, and every changed file is put on it, however small.
+  - Changed files glow by status (added, modified, renamed). Unchanged files that import a changed file glow lavender: that's the blast radius. Everything else goes quiet.
+  - The review panel shows files, lines, blast radius and folders touched, then lists the changed files riskiest first. A **hotspot** is a changed file that is branch-heavy or imported by several others.
+  - Click a file to fly to it. The inspector says how the PR affects it.
+  - **Copy review link** gives a shareable link for the PR or your team chat.
+- **Three views of the same repo.** *Code City* (districts and buildings), *Galaxy* (folders as suns, files as planets) and *Code Tree* (folders as branches, files as leaves).
+- **Shapes by file role.** Modules are landmark towers, tests are labs, docs are libraries, config files are utility houses. A source file's building grows with its complexity; files that use concurrency get a rooftop beacon.
+- **Metric overlay.** Colour by complexity, file size, dependencies or concurrency.
+- **Guided tour.** The camera moves from an overview through each folder to the most connected hub. Use `←` `→` to move between stops.
+- **File inspector.** What a file is for (from naming conventions, its folder and its connections, or from Gemini on the Team plan), its stats, and what it imports and what imports it.
+- **Code DNA.** Complexity, connectivity, modularity, concurrency and size, shown as a radar chart, with notes on what was sampled. The score is the average of the five; it describes the codebase rather than grading it.
+- **Architecture time-lapse.** Replay how the city grew through the repo's history.
+- **Sharing.** Link previews, a README badge and an embeddable live map for docs.
+- **Works on phones.** The map fills the screen, and the review, view, Code DNA and sound panels open as sheets.
+- **Shortcuts.** `Ctrl/Cmd+K` find a file · `1` `2` `3` switch views · `T` start or pause the tour · `←` `→` move between tour stops · `Esc` deselect · `?` help.
 
-## How code becomes music
+### Optional: sound
+
+Sonyx started as a DurHack project that turns code into music, and that layer is still there, off by default. Press **Sound on** in the bottom bar to hear the structure: each folder plays as an instrument, imports become melodies, and the camera tour follows the music. Seven styles are available once sound is on.
+
+### How the sound is made
 
 | Code characteristic | Musical influence | Visual |
 | --- | --- | --- |
@@ -68,19 +64,17 @@ The backend samples the 48 largest source and test files, plus up to 8 config fi
 
 Event shapes: `backend/.../compose/ComposeEvent.java` ⇄ `frontend/src/types.ts`. Keep them in sync.
 
-## Leaderboard
+### Pull request review
 
-`/ranking.html` ranks every repository composed on the site by its Code DNA (the five 0–1 axes shown on the main page). The overall score is their mean × 100, and the page can sort by any axis, stars or recency. It updates live: when anyone finishes a composition, the browser posts the scores to `POST /api/rankings`, and open leaderboards get a Server-Sent Event (`/api/rankings/stream`) and refresh. Clicking a repo opens `/?repo=owner/name` on the composer with a one-click ▶ Compose button (audio needs a user gesture).
+1. The browser recognises a PR link and calls `GET /api/review?repo=owner/name&pr=123`. The backend reads the PR and up to 300 of its changed files from the GitHub API (`review/PullRequestService.java`). Public PRs are cached for two minutes; private ones use the signed-in user's token and are never cached.
+2. The browser then opens the usual WebSocket with `{repoUrl, ref, focus}`: `ref` is the PR's head commit and `focus` lists the changed paths. The analyser reads that commit and puts up to 80 focused files on the map before the usual sample, so small edits aren't lost among large files.
+3. `frontend/src/model/review.ts` lays the PR over the map: change status per file, the blast radius (unchanged files that import a changed one), folders touched, and a riskiest-first order. A hotspot is a changed file with high complexity or at least three dependents.
 
-* Storage: PostgreSQL/TimescaleDB (Tiger Data in production). Every run is appended to `repo_analyses` (a hypertable on `analyzed_at` when TimescaleDB is present); the board shows each repo's latest run. The table is created automatically.
-* Only repos this server analysed in the last 30 minutes are accepted, and stars / file counts come from the server, not the client.
-* If the database is unreachable the composer keeps working; the leaderboard shows an error.
-
-Database settings (env vars): `DATABASE_URL` — paste Tiger Data's connection string as-is (`postgres://tsdbadmin:<password>@<host>:<port>/tsdb?sslmode=require`; credentials are taken from it), or use a `jdbc:postgresql://…` URL together with `DATABASE_USER` / `DATABASE_PASSWORD`.
+PR analyses don't update the repo's README badge, because a PR's head commit isn't the repo's own state.
 
 ## Gemini explanations (optional)
 
-The file inspector can ask Google Gemini to explain a file. Click a building, then press **✨ Explain with Gemini**. Once Stripe billing is configured this becomes a Sonyx Pro feature (see below).
+The file inspector can ask Google Gemini to explain a file. Click a building, then press **✨ Explain with Gemini**. Once Stripe billing is configured this becomes a Team plan feature (see below).
 
 How it works:
 - The browser calls our backend (`POST /api/explain`).
@@ -103,25 +97,24 @@ Protecting the free quota:
 
 `GET /api/explain/status` shows whether Gemini is enabled and which model is used.
 
-## Accounts and Sonyx Pro (optional)
+## Accounts and the Team plan (optional)
 
-Sonyx works with no accounts at all. Two optional features turn it into a product you can publish:
+Sonyx works with no accounts at all. Two optional features turn it into a product you can sell:
 
-- **Sign in with GitHub.** Accounts are stored in the same Postgres database as the leaderboard (`app_users` table, created automatically).
-- **Sonyx Pro**, a monthly subscription paid through **Stripe Checkout**. Stripe hosts the card form, so card details never touch our server.
+- **Sign in with GitHub.** Accounts are stored in Postgres (`app_users` table, created automatically).
+- **Sonyx Team**, a monthly subscription paid through **Stripe Checkout**. Stripe hosts the card form, so card details never touch our server. In code the plan is still called "Pro" (`me.pro`, `canUsePro`); only the name shown to users changed.
 
-| | Free | Pro |
+| | Free | Team |
 |---|---|---|
-| Any public repo, all views and music styles, leaderboard | ✓ | ✓ |
-| ✨ Gemini file explanations | | ✓ |
-| Source files analysed per repo | 48 | 120 |
-| 🔒 Your private repositories | | ✓ |
-| 🎬 Video clips with music | | ✓ |
+| Any public repository or pull request: map, blast radius, tour, built-in explanations | ✓ | ✓ |
+| 🔒 Private repositories and pull requests | | ✓ |
+| ✨ AI (Gemini) file explanations | | ✓ |
+| Source files mapped per repo | 48 | 120 |
 
 Each feature switches on only when its keys are set:
 
 - **No GitHub OAuth keys:** there is no sign-in button.
-- **No Stripe keys:** billing is off and every Pro feature is free for everyone. That's how local dev and the DurHack demo behave.
+- **No Stripe keys:** billing is off and every Team feature is free for everyone. That's how local dev and the DurHack demo behave.
 
 How it fits together:
 - Spring Security handles the GitHub login (`/oauth2/authorization/github`) and keeps a session cookie.
@@ -131,13 +124,13 @@ How it fits together:
 - Stripe tells us about subscription changes through a signed webhook (`POST /api/stripe/webhook`). The plan is never trusted from the browser.
 - All state-changing API calls are CSRF-protected (cookie `XSRF-TOKEN` → header `X-XSRF-TOKEN`). The Stripe webhook is exempt but signature-checked.
 
-### Private repositories (Pro)
+### Private repositories (Team)
 
-Pro users can pick **🔒 Connect private repos** in the account menu:
+Team users can pick **🔒 Connect private repos** in the account menu:
 - This re-runs GitHub sign-in with the extra `repo` scope, through `/oauth2/authorization/github?private=1`. Normal sign-in only asks for the public profile. GitHub OAuth apps have no read-only scope for private repos, so the consent screen says read and write. Sonyx only reads.
 - The token is kept in the user's HTTP session, and never in the database or logs. Signing out, a restart or **Disconnect** forgets it, and users can also revoke it on GitHub (Settings → Applications).
-- The token is only used for that user's own analyses and Gemini explanations.
-- Private repos are never sent to the leaderboard. Share links, badges, embeds and battles are hidden for them, and their Gemini answers are never cached for other users.
+- The token is only used for that user's own analyses, pull request reviews and Gemini explanations.
+- Private repos never get a public badge or score. Share links, badges and embeds are hidden for them, and their Gemini answers are never cached for other users.
 - No extra setup is needed: the same OAuth app and callback URL work.
 
 ### 1. GitHub OAuth app
@@ -159,18 +152,18 @@ GITHUB_CLIENT_SECRET=...
 ### 2. Stripe
 
 1. In the [Stripe dashboard](https://dashboard.stripe.com), stay in **Test mode** at first.
-2. **Product catalogue → Add product:** "Sonyx Pro" with a **recurring** monthly price. Copy the price ID (`price_...`).
+2. **Product catalogue → Add product:** "Sonyx Team" with a **recurring** monthly price (per seat, if you bill that way). Copy the price ID (`price_...`).
 3. **Settings → Billing → Customer portal:** activate it, and allow customers to cancel and update payment methods.
 4. **Developers → API keys:** copy the secret key (`sk_test_...`).
 5. Set up the webhook:
    - **Locally**, with the [Stripe CLI](https://docs.stripe.com/stripe-cli), run:
 
      ```bash
-     stripe listen --forward-to localhost:8080/api/stripe/webhook --events customer.subscription.created,customer.subscription.updated,customer.subscription.deleted,checkout.session.completed,checkout.session.async_payment_succeeded
+     stripe listen --forward-to localhost:8080/api/stripe/webhook --events customer.subscription.created,customer.subscription.updated,customer.subscription.deleted
      ```
 
      It prints a `whsec_...` signing secret.
-   - **In production**, go to Developers → Webhooks → Add endpoint and enter `https://<your-domain>/api/stripe/webhook` with these events: `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted` (Pro) and `checkout.session.completed`, `checkout.session.async_payment_succeeded` (shop). Copy its signing secret.
+   - **In production**, go to Developers → Webhooks → Add endpoint and enter `https://<your-domain>/api/stripe/webhook` with these events: `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`. Copy its signing secret.
 6. Add to the env file:
 
    ```
@@ -179,11 +172,9 @@ GITHUB_CLIENT_SECRET=...
    STRIPE_WEBHOOK_SECRET=whsec_...
    STRIPE_PRICE_LABEL=£4.99/month
    APP_BASE_URL=https://<your-domain>
-   # Optional: shop currency (default gbp)
-   SHOP_CURRENCY=gbp
    ```
 
-7. To test, sign in, open **Upgrade to Pro** and pay with the card `4242 4242 4242 4242` (any future date, any CVC). You return to Sonyx and the account menu shows **PRO** once the webhook arrives, which takes a few seconds.
+7. To test, sign in, open **Upgrade to Team** and pay with the card `4242 4242 4242 4242` (any future date, any CVC). You return to Sonyx and the account menu shows **Team** once the webhook arrives, which takes a few seconds.
 
 Going live means switching the dashboard to live mode, creating the product, price and webhook again there, and replacing the three keys with live ones.
 
@@ -196,59 +187,19 @@ Notes:
 - Sessions are kept in server memory, so a restart signs everyone out. Subscriptions are safe in the database and Stripe.
 - `ALLOWED_ORIGINS` (comma-separated) is only needed if another site must open the WebSocket. Same-origin always works.
 
-## Sonyx Shop (cosmetics)
-
-People can make Code City their own, and support the project, with one-time purchases. Open it with **🛍️ Shop** in the top bar. Every item can be tried on live before buying.
-
-| Kind | Items (price) |
-|---|---|
-| **Skins**: materials, colours, windows | Neon (free) · Cyberpunk £1.99 · Gold Rush £1.99 · Glacier £1.99 · Volcanic £2.49 · Matrix, with falling code, £2.49 · Candy £1.49 |
-| **Buildings**: architecture | Classic Skyline (free) · Future City £2.99 · Kingdom £2.99 · Pagoda £2.99 |
-| **Worlds**: sky, ground, water, trees, weather | Night City (free) · Synthwave Sunset £2.49 · Arctic Aurora £2.49 · Neon Rain £2.49 · Desert Dusk £1.99 · Sakura Spring £1.99 · Lunar Base £2.99 |
-| **Bundle** | Everything Pack £9.99 |
-
-How it works:
-- **Prices live on the server** in `backend/.../shop/ShopCatalog.java`. The browser only sends an item id, so nobody can change what they pay. Change prices or add items there. Their visuals live in `frontend/src/cosmetics/catalog.ts`, under the same id.
-- **Buying** opens Stripe Checkout as a one-time payment. The item is granted only when Stripe's signed `checkout.session.completed` webhook says the payment went through. Repeated webhooks are harmless.
-- **Your chosen look** is saved per account, so it follows you across devices. Signed-out visitors can use the free items, and their choice is kept in that browser.
-- **Demo mode:** without `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`, everything is unlocked for everyone.
-- **Currency** is `SHOP_CURRENCY` (default `gbp`).
-- **Fair play:** looks are cosmetic only. They never change how code is analysed, scored or ranked.
-
-## Sonyx Wrapped
-
-`/wrapped.html?u=<github-username>` turns a GitHub profile into a short music story:
-- top languages shown as genres
-- the most-starred repo as "your biggest hit"
-- this year's activity, a persona, a tempo and a key
-- a generated soundtrack in that key
-- a share card (1080×1350 PNG) and a link that opens the hit repo in Sonyx with the matching music style
-
-Details:
-- It uses public data only: `GET /api/wrapped/{login}` reads the profile and public repositories through the GitHub API (set `GITHUB_TOKEN` for higher rate limits) and caches each result for an hour.
-- Entry points: the landing page link, and **🎧 Your Sonyx Wrapped** in the account menu.
-
 ## Sharing: README badges and link previews
 
-Every repo gets a README badge and a share link:
+Every repo gets a README badge and a share link, so the map is one click away from the code:
 
 ```markdown
-[![Listen on Sonyx](https://<your-domain>/badge/facebook/react.svg)](https://<your-domain>/r/facebook/react)
+[![Architecture map on Sonyx](https://<your-domain>/badge/facebook/react.svg)](https://<your-domain>/r/facebook/react)
 ```
 
-- `/badge/{owner}/{repo}.svg` shows the repo's Code DNA score and leaderboard rank, or "▶ listen" before its first analysis. It is cached for an hour.
-- `/r/{owner}/{repo}` and `/w/{login}` are share links. Chat apps and social sites read their Open Graph and Twitter tags (title, description, a 1200×630 preview image from `/og/...png`). People who click are sent straight to the music or to Wrapped.
+- `/badge/{owner}/{repo}.svg` shows the repo's Code DNA score, or "view map" before its first analysis. It is cached for an hour. Scores are stored in Postgres (`repo_analyses`); the old public leaderboard API still exists but nothing in the UI links to it.
+- `/r/{owner}/{repo}` is a share link. Chat apps and social sites read its Open Graph and Twitter tags (title, description, a 1200×630 preview image from `/og/...png`). People who click go straight to the map.
+- Pull request reviews have their own link: **Copy review link** in the review panel gives `/?pr=owner/repo/pull/123`.
 - In the app, the Code DNA panel has **↗ Share** (it uses the phone's share sheet, or copies the link) and **🏷️ README badge** (copy-paste Markdown).
 - Preview images are drawn on the server with Java2D. The Docker image installs DejaVu fonts for that.
-
-## Repo Battles
-
-`/battle.html?a=owner/repo&b=owner/repo` puts two codebases head to head:
-- Both repos are analysed side by side in the browser, using the same pipeline as the composer, and both results go to the leaderboard.
-- The page shows the two Code DNAs overlaid on one radar, round-by-round bars for each axis, and a verdict.
-- Visitors vote on which one they'd rather listen to. That's one vote per visitor per battle, identified by an anonymous cookie that is stored hashed, and voting again changes your vote. Votes live in the `battle_votes` table.
-- The 30-day most-voted battles are listed as "Popular battles".
-- Entry points: the landing page, and **⚔️ Battle** next to Share in the Code DNA panel (it pre-fills the current repo).
 
 ## History time-lapse
 
@@ -260,7 +211,7 @@ Every repo gets a README badge and a share link:
 
 ## Embeddable player
 
-Any repo can be embedded in docs, blogs or portfolios. Use **</> Embed** next to Share to copy the code:
+Any repo's map can be embedded in a README site, wiki or onboarding docs. Use **</> Embed** next to Share to copy the code:
 
 ```html
 <iframe src="https://<your-domain>/?repo=facebook/react&embed=1" width="720" height="420"
@@ -268,7 +219,7 @@ Any repo can be embedded in docs, blogs or portfolios. Use **</> Embed** next to
 ```
 
 - With `?embed=1` the app shows only the 3D scene and a compact player bar: play/pause, City/Galaxy/Tree, and **Open ↗**.
-- No account, shop or payment controls appear in embeds.
+- No account or payment controls appear in embeds.
 - Only embed URLs may be framed by other sites. Every other page sends `X-Frame-Options: DENY`, which protects against clickjacking.
 
 ## Running locally
@@ -279,11 +230,11 @@ Quickest — everything in Docker (TimescaleDB + app; no Java or Postgres instal
 docker compose -f docker-compose.dev.yml up --build
 ```
 
-Composer: http://localhost:8080 · Leaderboard: http://localhost:8080/ranking.html. For frontend hot reload, keep that running and also run `cd frontend && npm install && npm run dev`, then open http://localhost:5173 (Vite proxies `/ws` and `/api` to port 8080).
+App: http://localhost:8080. For frontend hot reload, keep that running and also run `cd frontend && npm install && npm run dev`, then open http://localhost:5173 (Vite proxies `/ws` and `/api` to port 8080).
 
 Without Docker for the backend:
 
-Prerequisites: **Java 21+** and **Node 20+** (Maven not needed — the wrapper downloads it), plus a PostgreSQL on `localhost:5432` (database `codefugue`, user/password `postgres`) for the leaderboard.
+Prerequisites: **Java 21+** and **Node 20+** (Maven not needed — the wrapper downloads it), plus a PostgreSQL on `localhost:5432` (database `codefugue`, user/password `postgres`) for accounts and badge scores.
 
 Backend (set a GitHub token for 5,000 req/hr instead of 60):
 
@@ -333,11 +284,11 @@ One Docker image (Vite build bundled into the Spring Boot jar) behind Caddy, whi
    ```bash
    DOMAIN=<ip-with-dashes>.nip.io
    GITHUB_TOKEN=ghp_your_token_here
-   # Leaderboard database (Tiger Data service)
+   # Database for accounts and badge scores (Tiger Data service)
    DATABASE_URL=postgres://tsdbadmin:<password>@<host>:<port>/tsdb?sslmode=require
    # Optional: Gemini file explanations (free key from aistudio.google.com)
    GEMINI_API_KEY=your_key_here
-   # Optional: accounts and payments, see "Accounts and Sonyx Pro"
+   # Optional: accounts and payments, see "Accounts and the Team plan"
    GITHUB_CLIENT_ID=...
    GITHUB_CLIENT_SECRET=...
    STRIPE_SECRET_KEY=sk_live_...
@@ -358,12 +309,15 @@ backend/src/main/java/com/sonyx/backend/compose/
   ComposeEvent.java           sealed event types streamed to the client
   FileNode.java               per-file metrics + role
   GitHubAnalyzerService.java  fetch, sample, classify, metrics, import resolution
-  WebSocketConfig.java        /ws/compose handler
+  WebSocketConfig.java        /ws/compose handler (repoUrl, optional PR ref + focus paths)
+backend/src/main/java/com/codefugue/backend/review/
+  PullRequestService.java     a PR and its changed files, from the GitHub API
+  ReviewController.java       GET /api/review
 frontend/src/
   App.tsx                     wires stream → model → views/engine
   types.ts                    shared event/data types
   state/                      WebSocket hook, tiny store
-  model/                      repoModel (groups, roles, degrees), codeDna
+  model/                      repoModel (groups, roles, degrees), codeDna, review (PR impact, unit tested)
   audio/
     theory.ts                 D Dorian, chords, voice leading, seeded RNG
     presets.ts                Ambient / Lo-fi / Cinematic / Electronic
@@ -376,11 +330,14 @@ frontend/src/
     CameraRig.tsx             orbit controls + guided tour
     pulseBus.ts               audio → visual pulses (no React re-renders)
     shapes/                   FileShape, DirectoryHub, DependencyCable
-  components/                 RepoInput, PlaybackControls, ViewControls, FileInspector, MetricsPanel
+  components/                 RepoInput, ReviewPanel, PlaybackControls, ViewControls, FileInspector, MetricsPanel
 ```
 
 Tests: `cd backend && ./mvnw test` · `cd frontend && npm test` (composer/model) · `npm run lint` · `npm run build`
 
 ## Ideas / next steps
-- Record/export the performance (Tone.Recorder → WAV)
-- Smarter import resolution (relative path resolution, tsconfig paths, Java packages)
+- **GitHub App:** comment on every new pull request with a link to its review map, so reviewers don't have to paste anything.
+- **Architecture drift:** a weekly digest of how coupling and hotspots changed, built on the time-lapse data.
+- **Full-repo analysis:** parse imports properly (tree-sitter, tsconfig paths, Java packages) instead of sampling and matching by file name, so the blast radius is complete on large repos.
+- **CLI / VS Code panel** for local and private code without OAuth.
+- Cache analyses per commit so opening a review is instant.

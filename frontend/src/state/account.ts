@@ -45,9 +45,9 @@ export async function loadMe(): Promise<Me> {
 const AFTER_LOGIN = 'sonyx.afterLogin';
 
 /** What to reopen after coming back from GitHub sign-in. */
-export type AfterLogin = 'upgrade' | 'shop' | 'wrapped' | 'private';
+export type AfterLogin = 'upgrade' | 'private';
 
-/** Full-page redirect to GitHub. `then` reopens the pricing dialog / shop / Wrapped when we come back. */
+/** Full-page redirect to GitHub. `then` reopens the pricing dialog or finishes connecting private repos when we come back. */
 export function signIn(then?: AfterLogin) {
   try {
     if (then) localStorage.setItem(AFTER_LOGIN, then);
@@ -57,7 +57,7 @@ export function signIn(then?: AfterLogin) {
   window.location.href = '/oauth2/authorization/github';
 }
 
-/** Asks GitHub for access to private repositories (Pro). Pro is checked by the caller. */
+/** Asks GitHub for access to private repositories (Team plan). The plan is checked by the caller. */
 export function connectPrivateRepos() {
   try {
     localStorage.setItem(AFTER_LOGIN, 'private');
@@ -138,12 +138,12 @@ export async function initAccount(): Promise<string | null> {
     window.history.replaceState(null, '', `${window.location.pathname}${qs ? `?${qs}` : ''}`);
     if (checkout === 'cancelled') toast('Checkout cancelled: you have not been charged.');
     if (checkout === 'success') {
-      toast('Payment received: activating Pro…');
+      toast('Payment received: activating your Team plan…');
       for (let i = 0; i < 10 && !accountStore.get().me.pro; i++) {
         await new Promise((r) => setTimeout(r, 1500));
         await loadMe();
       }
-      toast(accountStore.get().me.pro ? 'Welcome to Sonyx Pro' : 'Payment received. Pro will appear in a moment; refresh if not.');
+      toast(accountStore.get().me.pro ? 'Welcome to Sonyx Team' : 'Payment received. Your plan will update in a moment; refresh if not.');
     }
   }
   let next: string | null = null;
@@ -154,6 +154,6 @@ export async function initAccount(): Promise<string | null> {
     /* ignore */
   }
   if (next === 'upgrade' && me.signedIn && !me.pro && me.billingEnabled) openPricing();
-  if (next === 'private' && me.privateRepos) toast('Private repos connected. Open any of your private repos to hear it.');
+  if (next === 'private' && me.privateRepos) toast('Private repos connected. Open any of your private repos or pull requests to map it.');
   return me.signedIn ? next : null;
 }

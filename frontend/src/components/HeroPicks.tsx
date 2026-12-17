@@ -1,9 +1,7 @@
-import { useEffect, useState } from 'react';
-import { ArrowRight, Box, Clock, Disc3, Headphones, Loader2, MousePointerClick, Shuffle, Swords, Trophy } from 'lucide-react';
+import { useState } from 'react';
+import { ArrowRight, Clock, GitPullRequest, Loader2, Map as MapIcon, Route, Shuffle } from 'lucide-react';
 import { forgetRecent, readRecent, type RecentRepo } from '../state/recent';
-import { fetchFeaturedRankings, type RankingEntry } from '../api/rankings';
 import type { Phase } from '../state/useComposeStream';
-import { normalizeRepoUrl } from './RepoInput';
 
 /** GitHub's language colours, so examples are recognisable at a glance. */
 const FEATURED = [
@@ -18,47 +16,42 @@ const FEATURED = [
 ];
 
 const STEPS = [
-  { icon: Box, title: 'Paste a repository', text: 'Any public GitHub repo. Sonyx reads its structure: files, folders, imports.' },
-  { icon: MousePointerClick, title: 'Explore it in 3D', text: 'Folders become districts, files become buildings. Switch to a galaxy or a tree.' },
-  { icon: Headphones, title: 'Listen to it', text: 'Folders play as instruments and imports as melodies, generated live.' },
+  {
+    icon: MapIcon,
+    title: 'Map the codebase',
+    text: 'Folders become districts, files become buildings and imports become cables. Complex, widely imported files stand out.',
+  },
+  {
+    icon: GitPullRequest,
+    title: 'Review a pull request',
+    text: 'Paste a PR link. Changed files light up, the files that depend on them show the blast radius, and risky changes come first.',
+  },
+  {
+    icon: Route,
+    title: 'Onboard faster',
+    text: 'The guided tour walks a new teammate from the overview to the core modules. Click any file to see what it is for.',
+  },
 ];
 
-const MORE = [
-  { href: '/ranking.html', icon: Trophy, title: 'Leaderboard', text: 'Codebases ranked by their Code DNA.' },
-  { href: '/battle.html', icon: Swords, title: 'Battles', text: 'Put two repos head to head and vote.' },
-  { href: '/wrapped.html', icon: Disc3, title: 'Wrapped', text: 'Your GitHub year, told as a music story.' },
-];
+const REVIEW_MODE = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('mode') === 'review';
 
-/** The landing page: one clear action (open a repo), examples, how it works, and the other sections. */
-export function Landing({ phase, status, onOpen }: { phase: Phase; status: string; onOpen: (url: string) => void }) {
+/** The landing page: one clear action (open a repo or a pull request), examples, and what Sonyx is for. */
+export function Landing({ phase, status, onOpen }: { phase: Phase; status: string; onOpen: (input: string) => void }) {
   const [value, setValue] = useState('');
-  const [top, setTop] = useState<RankingEntry[]>([]);
   const [recent, setRecent] = useState<RecentRepo[]>(readRecent);
-  useEffect(() => {
-    let alive = true;
-    fetchFeaturedRankings(3)
-      .then((rows) => alive && setTop(rows.slice(0, 3)))
-      .catch(() => undefined);
-    return () => {
-      alive = false;
-    };
-  }, []);
 
   const busy = phase === 'connecting' || phase === 'analysing';
-  const open = (repo: string) => {
-    const url = normalizeRepoUrl(repo);
-    window.history.replaceState(null, '', `?repo=${encodeURIComponent(url.replace(/^https?:\/\/(www\.)?github\.com\//, ''))}`);
-    onOpen(url);
-  };
+  const open = (input: string) => onOpen(input.trim());
   const random = () => open(FEATURED[Math.floor(Math.random() * FEATURED.length)].repo);
 
   return (
     <div className="landing">
       <section className="landing__hero">
-        <p className="eyebrow">Code, as a place and a piece of music</p>
-        <h1>See and hear any codebase.</h1>
+        <p className="eyebrow">Architecture maps for engineering teams</p>
+        <h1>{REVIEW_MODE ? 'See what a pull request really touches.' : 'Understand code before you change it.'}</h1>
         <p className="landing__lead">
-          Paste a GitHub repository. Sonyx builds it as a 3D city you can walk around and plays its structure as music.
+          Paste a repository to map its structure, or a pull request to see what it changes, what depends on those
+          changes, and where to look first.
         </p>
         <form
           className="landing__search"
@@ -71,8 +64,9 @@ export function Landing({ phase, status, onOpen }: { phase: Phase; status: strin
             className="input"
             value={value}
             onChange={(e) => setValue(e.target.value)}
-            placeholder="owner/repository or GitHub URL"
-            aria-label="GitHub repository"
+            placeholder={REVIEW_MODE ? 'github.com/owner/repo/pull/123' : 'owner/repo, or a pull request link'}
+            aria-label="GitHub repository or pull request"
+            autoFocus={REVIEW_MODE}
             spellCheck={false}
             autoCapitalize="none"
           />
@@ -81,6 +75,9 @@ export function Landing({ phase, status, onOpen }: { phase: Phase; status: strin
             {busy ? 'Reading' : 'Open'}
           </button>
         </form>
+        <p className="landing__modes">
+          <GitPullRequest size={14} /> Reviewing? Paste a pull request link like <code>github.com/owner/repo/pull/123</code>
+        </p>
         {(busy || phase === 'error') && <p className={`landing__status${phase === 'error' ? ' is-error' : ''}`}>{status}</p>}
 
         {recent.length > 0 && (
@@ -106,7 +103,7 @@ export function Landing({ phase, status, onOpen }: { phase: Phase; status: strin
           </div>
         )}
         <div className="examples">
-          <span className="examples__label">Try one</span>
+          <span className="examples__label">Map one</span>
           <ul>
             {FEATURED.map((f) => (
               <li key={f.repo}>
@@ -125,20 +122,6 @@ export function Landing({ phase, status, onOpen }: { phase: Phase; status: strin
             </li>
           </ul>
         </div>
-        {top.length > 0 && (
-          <p className="landing__top">
-            <Trophy size={14} /> Top of the leaderboard:{' '}
-            {top.map((t, i) => (
-              <span key={t.repoName}>
-                {i > 0 && ', '}
-                <button className="link" onClick={() => open(t.repoName)}>
-                  {t.repoName}
-                </button>{' '}
-                <span className="landing__score">{t.score.toFixed(1)}</span>
-              </span>
-            ))}
-          </p>
-        )}
       </section>
 
       <section className="steps" aria-label="How it works">
@@ -152,18 +135,6 @@ export function Landing({ phase, status, onOpen }: { phase: Phase; status: strin
         ))}
       </section>
 
-      <section className="more" aria-label="More">
-        {MORE.map(({ href, icon: Icon, title, text }) => (
-          <a key={href} className="more__card" href={href}>
-            <Icon size={18} />
-            <span>
-              <strong>{title}</strong>
-              <small>{text}</small>
-            </span>
-            <ArrowRight size={16} className="more__go" />
-          </a>
-        ))}
-      </section>
     </div>
   );
 }

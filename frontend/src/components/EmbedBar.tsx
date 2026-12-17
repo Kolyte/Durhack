@@ -4,7 +4,7 @@ import { audioEngine, engineStore } from '../audio/AudioEngine';
 import { useStore } from '../state/store';
 import type { ViewMode } from '../types';
 
-/** Embedded player (?embed=1): only the scene plus this bar. No accounts, shop or payments in iframes. */
+/** Embedded player (?embed=1): only the scene plus this bar. No accounts or payments in iframes. */
 export const IS_EMBED = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('embed');
 
 const VIEWS: [ViewMode, typeof Building2, string][] = [

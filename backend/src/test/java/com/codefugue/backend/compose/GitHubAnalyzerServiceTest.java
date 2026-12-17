@@ -3,6 +3,10 @@ package com.codefugue.backend.compose;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Set;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -92,5 +96,19 @@ class GitHubAnalyzerServiceTest {
         assertEquals("UserService", GitHubAnalyzerService.leafName("com.a.UserService"));
         assertEquals("conn", GitHubAnalyzerService.leafName("crate::net::conn"));
         assertFalse(GitHubAnalyzerService.matchesLeaf("src/routerUtils.js", "router"));
+    }
+
+    @Test
+    void focusedFilesAreKeptWhateverTheirSizeAndCapped() throws Exception {
+        JsonMapper json = JsonMapper.builder().build();
+        List<JsonNode> code = new java.util.ArrayList<>();
+        for (int i = 0; i < 200; i++) code.add(json.readTree("{\"path\":\"src/f" + i + ".ts\",\"size\":" + (1000 - i) + "}"));
+        List<JsonNode> config = List.of(json.readTree("{\"path\":\"package.json\",\"size\":10}"));
+        List<JsonNode> picked = GitHubAnalyzerService.selectFocus(code, config, List.of(), Set.of("src/f199.ts", "package.json", "gone.ts"));
+        assertEquals(List.of("src/f199.ts", "package.json"), picked.stream().map(n -> n.path("path").asString()).toList());
+        assertTrue(GitHubAnalyzerService.selectFocus(code, config, List.of(), Set.of()).isEmpty());
+        Set<String> all = new java.util.HashSet<>();
+        code.forEach(n -> all.add(n.path("path").asString()));
+        assertEquals(GitHubAnalyzerService.MAX_FOCUS_FILES, GitHubAnalyzerService.selectFocus(code, config, List.of(), all).size());
     }
 }

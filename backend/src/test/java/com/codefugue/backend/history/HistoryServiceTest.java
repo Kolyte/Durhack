@@ -1,6 +1,6 @@
 package com.codefugue.backend.history;
 
-import com.codefugue.backend.wrapped.GitHubApi;
+import com.codefugue.backend.github.GitHubApi;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
 
