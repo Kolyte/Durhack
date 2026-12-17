@@ -33,7 +33,7 @@ const floorFragment = /* glsl */ `
     float n = noise(vUv * 40.0) * 0.5 + noise(vUv * 11.0) * 0.5;
     vec3 moss = mix(vec3(0.02, 0.07, 0.06), vec3(0.05, 0.22, 0.17), n);
     vec3 col = moss * (1.0 - smoothstep(0.15, 1.0, d)) + vec3(0.024, 0.035, 0.08) * smoothstep(0.6, 1.0, d);
-    float ring = smoothstep(0.02, 0.0, abs(d - 0.22 - uBeat * 0.05)) * (0.15 + uBeat * 0.2);
+    float ring = (1.0 - smoothstep(0.0, 0.02, abs(d - 0.22 - uBeat * 0.05))) * (0.15 + uBeat * 0.2);
     col += vec3(0.18, 0.83, 0.75) * ring;
     float alpha = 1.0 - smoothstep(0.85, 1.0, d);
     gl_FragColor = vec4(col, alpha);
@@ -61,7 +61,7 @@ const fireflyFragment = /* glsl */ `
   varying float vBlink;
   void main() {
     float d = length(gl_PointCoord - 0.5);
-    float a = (smoothstep(0.5, 0.0, d) * 0.6 + smoothstep(0.15, 0.0, d)) * (0.15 + vBlink);
+    float a = ((1.0 - smoothstep(0.0, 0.5, d)) * 0.6 + (1.0 - smoothstep(0.0, 0.15, d))) * (0.15 + vBlink);
     gl_FragColor = vec4(uColor * a, a);
   }
 `;
@@ -80,7 +80,7 @@ const petalVertex = /* glsl */ `
     p.y = mix(uTop, 0.0, fall);
     p.x += sin(uTime * 0.8 + aPhase * 20.0) * 0.5 + fall * 1.5;
     p.z += cos(uTime * 0.6 + aPhase * 13.0) * 0.5;
-    vFade = smoothstep(0.0, 0.08, fall) * smoothstep(1.0, 0.85, fall);
+    vFade = smoothstep(0.0, 0.08, fall) * (1.0 - smoothstep(0.85, 1.0, fall));
     vSpin = uTime * (1.0 + aPhase * 2.0) + aPhase * 10.0;
     vec4 mv = modelViewMatrix * vec4(p, 1.0);
     gl_Position = projectionMatrix * mv;
@@ -97,7 +97,7 @@ const petalFragment = /* glsl */ `
     float s = sin(vSpin), co = cos(vSpin);
     c = vec2(c.x * co - c.y * s, c.x * s + c.y * co);
     c.y /= 0.35 + 0.65 * abs(sin(vSpin * 0.7));
-    float a = smoothstep(0.5, 0.3, length(c * vec2(1.0, 1.8))) * vFade * 0.9;
+    float a = (1.0 - smoothstep(0.3, 0.5, length(c * vec2(1.0, 1.8)))) * vFade * 0.9;
     gl_FragColor = vec4(uColor * a, a);
   }
 `;
@@ -107,10 +107,10 @@ const moonFragment = /* glsl */ `
   void main() {
     vec2 c = vUv - 0.5;
     float d = length(c);
-    float disc = smoothstep(0.205, 0.195, d);
+    float disc = (1.0 - smoothstep(0.195, 0.205, d));
     // Soft maria on the disc.
-    float maria = 0.85 - 0.18 * smoothstep(0.09, 0.0, length(c - vec2(0.05, 0.04)))
-                       - 0.12 * smoothstep(0.06, 0.0, length(c + vec2(0.07, 0.02)));
+    float maria = 0.85 - 0.18 * (1.0 - smoothstep(0.0, 0.09, length(c - vec2(0.05, 0.04))))
+                       - 0.12 * (1.0 - smoothstep(0.0, 0.06, length(c + vec2(0.07, 0.02))));
     float halo = exp(-max(0.0, d - 0.2) * 14.0) * 0.45 * (1.0 - disc);
     vec3 col = vec3(0.92, 0.95, 1.0) * disc * maria + vec3(0.55, 0.65, 1.0) * halo;
     float a = max(disc, halo);

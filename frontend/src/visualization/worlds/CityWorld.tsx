@@ -15,6 +15,7 @@ import type { CityPlan } from '../layouts';
  */
 
 const SKY_RADIUS = 380;
+const NO_LIBRARIES: { name: string; dev: boolean }[] = [];
 
 const skyVertex = /* glsl */ `
   varying vec3 vDir;
@@ -46,12 +47,12 @@ const skyFragment = /* glsl */ `
     if (uSunOn > 0.5) {
       float ang = acos(clamp(dot(d, normalize(uSunDir)), -1.0, 1.0));
       float r = uSunSize * 0.5;
-      float disc = smoothstep(r, r * 0.97, ang);
+      float disc = 1.0 - smoothstep(r * 0.97, r, ang);
       if (uStriped > 0.5) {
         // Retro sun: gradient from yellow to pink, cut by stripes that widen towards the bottom.
         float v = (d.y - normalize(uSunDir).y) / r; // about -1 at the bottom of the disc, 1 at the top
         float band = fract(v * 5.0 + uTime * 0.15);
-        float gap = smoothstep(0.2, -0.9, v) * 0.55;
+        float gap = (1.0 - smoothstep(-0.9, 0.2, v)) * 0.55;
         disc *= v > 0.1 ? 1.0 : step(gap, band);
         vec3 sunCol = mix(vec3(1.0, 0.18, 0.55), uSunColor, smoothstep(-1.0, 0.8, v));
         col = mix(col, sunCol * 1.25, disc);
@@ -82,8 +83,8 @@ const auroraFragment = /* glsl */ `
   void main() {
     // Bright at the bottom edge, fading upwards, with vertical rays moving along the curtain.
     float rays = 0.55 + 0.45 * sin(vUv.x * 90.0 + uTime * 0.8) * sin(vUv.x * 37.0 - uTime * 0.5);
-    float fade = smoothstep(0.0, 0.15, vUv.y) * pow(1.0 - vUv.y, 1.6);
-    float ends = smoothstep(0.0, 0.15, vUv.x) * smoothstep(1.0, 0.85, vUv.x);
+    float fade = smoothstep(0.0, 0.15, vUv.y) * pow(max(0.0, 1.0 - vUv.y), 1.6);
+    float ends = smoothstep(0.0, 0.15, vUv.x) * (1.0 - smoothstep(0.85, 1.0, vUv.x));
     vec3 col = mix(uColorA, uColorB, vUv.y);
     float a = fade * ends * rays * 0.75;
     gl_FragColor = vec4(col * a, a);
@@ -120,16 +121,16 @@ const weatherFragment = /* glsl */ `
     vec2 c = gl_PointCoord - 0.5;
     float a;
     if (uKind < 0.5) {
-      a = smoothstep(0.5, 0.1, length(c));
+      a = (1.0 - smoothstep(0.1, 0.5, length(c)));
     } else if (uKind < 1.5) {
       // Rain: a thin, slightly slanted streak.
-      a = smoothstep(0.06, 0.0, abs(c.x + c.y * 0.15)) * smoothstep(0.5, 0.2, abs(c.y));
+      a = (1.0 - smoothstep(0.0, 0.06, abs(c.x + c.y * 0.15))) * (1.0 - smoothstep(0.2, 0.5, abs(c.y)));
     } else if (uKind < 2.5) {
       float s = sin(uTime * 2.0 + vPhase * 20.0), co = cos(uTime * 2.0 + vPhase * 20.0);
       c = vec2(c.x * co - c.y * s, c.x * s + c.y * co);
-      a = smoothstep(0.5, 0.35, length(c * vec2(1.0, 2.2)));
+      a = (1.0 - smoothstep(0.35, 0.5, length(c * vec2(1.0, 2.2))));
     } else {
-      a = smoothstep(0.5, 0.0, length(c)) * (0.5 + 0.5 * sin(uTime * 3.0 + vPhase * 50.0));
+      a = (1.0 - smoothstep(0.0, 0.5, length(c))) * (0.5 + 0.5 * sin(uTime * 3.0 + vPhase * 50.0));
     }
     gl_FragColor = vec4(uColor * a, a * 0.85);
   }
@@ -188,7 +189,7 @@ const earthFragment = /* glsl */ `
     vec3 col = mix(vec3(0.05, 0.22, 0.6), vec3(0.18, 0.5, 0.22), land);
     col = mix(col, vec3(1.0), cloud * 0.8);
     col *= 0.08 + light * 1.1;
-    col += vec3(0.3, 0.55, 1.0) * pow(1.0 - z, 3.0) * 0.8;
+    col += vec3(0.3, 0.55, 1.0) * pow(max(0.0, 1.0 - z), 3.0) * 0.8;
     gl_FragColor = vec4(col, 1.0);
   }
 `;
@@ -221,12 +222,15 @@ export function CityWorld({
   radius,
   lowPower,
   plan,
+  libraries = NO_LIBRARIES,
 }: {
   world: WorldDef;
   visible: boolean;
   radius: number;
   lowPower: boolean;
   plan?: CityPlan;
+  /** The repo's dependencies, which become towns in the countryside. */
+  libraries?: { name: string; dev: boolean }[];
 }) {
   const R = Math.max(10, radius);
   const { camera } = useThree();
@@ -379,10 +383,15 @@ export function CityWorld({
   return (
     <group visible={visible}>
       {/* Worlds with land: the countryside, and low warm sunlight from the setting sun with a sky-blue fill. */}
-      <Outskirts land={world.land} radius={R} visible={visible} lowPower={lowPower} plan={plan} />
-      {world.land && sun && (
+      <Outskirts land={world.land} radius={R} visible={visible} lowPower={lowPower} plan={plan} libraries={libraries} />
+      {world.land && (
         <>
-          <directionalLight position={[sun.x, Math.max(R * 0.4, sun.y + R * 0.6), sun.z]} intensity={1.6} color={world.sun!.color} />
+          {/* Low warm light from the sun where there is one; otherwise hard white light from high up (the Moon). */}
+          <directionalLight
+            position={sun ? [sun.x, Math.max(R * 0.4, sun.y + R * 0.6), sun.z] : [-R * 2, R * 3, R * 1.5]}
+            intensity={sun ? 1.6 : 1.3}
+            color={world.sun?.color ?? '#f1f5f9'}
+          />
           <hemisphereLight args={[world.sky?.horizon ?? '#334155', world.land.ground, 0.7]} />
         </>
       )}
@@ -397,7 +406,8 @@ export function CityWorld({
             key={i}
             material={auroraMat}
             raycast={noRaycast}
-            position={[(i - 1) * R * 1.1, -R * 0.55 + i * R * 0.25, -R * 4.2 - i * R * 0.8]}
+            // With land the camera looks across the hills, so the curtains hang above them.
+            position={[(i - 1) * R * 1.1, (world.land ? R * 0.9 : -R * 0.55) + i * R * 0.25, -R * 4.2 - i * R * 0.8]}
             rotation={[0, (i - 1) * 0.35, 0]}
             frustumCulled={false}
           >
@@ -406,11 +416,11 @@ export function CityWorld({
         ))}
       </group>
       <points geometry={weather} material={weatherMat} raycast={noRaycast} visible={!!world.weather} frustumCulled={false} />
-      <mesh material={gridMat} raycast={noRaycast} rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.16, 0]} visible={!!world.grid} frustumCulled={false}>
+      <mesh material={gridMat} raycast={noRaycast} rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.16, 0]} visible={!!world.grid && !world.land} frustumCulled={false}>
         <planeGeometry args={[R * 20, R * 20]} />
       </mesh>
-      <Billboard position={[-R * 2.6, -R * 0.75, -R * 4.6]} visible={world.earth}>
-        <mesh material={earthMat} raycast={noRaycast} scale={R * 2.2}>
+      <Billboard position={world.land ? [-R * 3.4, R * 1.1, -R * 6] : [-R * 2.6, -R * 0.75, -R * 4.6]} visible={world.earth}>
+        <mesh material={earthMat} raycast={noRaycast} scale={world.land ? R * 1.3 : R * 2.2}>
           <planeGeometry />
         </mesh>
       </Billboard>

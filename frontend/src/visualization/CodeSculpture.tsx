@@ -7,6 +7,8 @@ import type { RepoModel } from '../model/repoModel';
 import type { MetricOverlay, ViewMode } from '../types';
 import { isTouchDevice } from '../state/useMediaQuery';
 import { CameraRig, type TourState } from './CameraRig';
+import { CityTraffic } from './worlds/CityTraffic';
+import { TownLabelProjector } from './worlds/TownLabels';
 import { getWindowTexture } from './shapes/geometry';
 import { CityScenery } from './CityScenery';
 import { Ground } from './Ground';
@@ -180,6 +182,15 @@ export function CodeSculpture({ model, layout, mode, overlay, selectedId, active
     }
     return out;
   }, [model, overlay, ramp, churn, pull]);
+  // Dependencies as towns around the city: what it runs with first, then build and test tools.
+  const townLibraries = useMemo(() => {
+    const runtime = new Set<string>(), dev = new Set<string>();
+    for (const m of libraries ?? []) {
+      m.dependencies.forEach((d) => runtime.add(d));
+      m.devDependencies.forEach((d) => !runtime.has(d) && dev.add(d));
+    }
+    return [...[...runtime].map((name) => ({ name, dev: false })), ...[...dev].map((name) => ({ name, dev: true }))];
+  }, [libraries]);
   const bg = city ? world.background : PALETTE.bg;
   const fogColor = city ? world.fog : PALETTE.bg;
 
@@ -229,7 +240,7 @@ export function CodeSculpture({ model, layout, mode, overlay, selectedId, active
       <group visible={!city || world.stars}>
         <Starfield count={LOW_POWER ? 5000 : 12000} />
       </group>
-      <CityWorld world={world} visible={city} radius={settle(layout.mode === 'city' ? layout.radius : 12)} lowPower={LOW_POWER} plan={cityPlan} />
+      <CityWorld world={world} visible={city} radius={settle(layout.mode === 'city' ? layout.radius : 12)} lowPower={LOW_POWER} plan={cityPlan} libraries={townLibraries} />
       <FogFollower radius={layout.radius} far={city && world.land ? 7 : city && world.sky ? 4.5 : 3.2} />
       <SkinAnimator skin={skin} />
       <ShootingStars />
@@ -287,8 +298,11 @@ export function CodeSculpture({ model, layout, mode, overlay, selectedId, active
         );
       })}
 
+      {/* In the city, imports drive along the streets as cars; the arcs only show for the selected building. */}
+      {!historyOn && <CityTraffic model={model} layout={layout} plan={cityPlan} visible={city} selectedId={selectedId} colors={colors} max={LOW_POWER ? 40 : 90} />}
       {!historyOn && model.edges.map((e) => {
         const touches = !!selected && (e.sourceId === selected.id || e.targetId === selected.id);
+        if (city && !touches) return null;
         return (
           <DependencyCable
             key={`${e.sourceId}->${e.targetId}`}
@@ -302,6 +316,7 @@ export function CodeSculpture({ model, layout, mode, overlay, selectedId, active
       })}
 
       <LabelProjector layout={layout} mode={mode} />
+      <TownLabelProjector />
       <NowPlayingProjector />
       <LibraryMoons libraries={libraries ?? []} mode={mode} />
       <CameraRig layout={layout} tour={tour} selectedId={selectedId} onInterrupt={onTourInterrupt} />

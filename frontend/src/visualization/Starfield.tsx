@@ -38,7 +38,7 @@ const fragmentShader = /* glsl */ `
   void main() {
     // Soft round dot instead of a square point.
     float d = length(gl_PointCoord - 0.5);
-    float a = smoothstep(0.5, 0.0, d);
+    float a = (1.0 - smoothstep(0.0, 0.5, d));
     gl_FragColor = vec4(vColor * vTwinkle, a * vTwinkle);
   }
 `;

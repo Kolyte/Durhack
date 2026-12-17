@@ -55,8 +55,8 @@ const coronaFragment = /* glsl */ `
     float ang = atan(c.y, c.x);
     float halo = exp(-d * 7.0) * (0.9 + 0.1 * sin(ang * 9.0 + uTime * 0.6));
     float core = exp(-d * 30.0) * 1.4;
-    float spikes = (exp(-abs(c.x) * 120.0) + exp(-abs(c.y) * 120.0)) * smoothstep(0.5, 0.02, d) * 0.7;
-    float a = (halo + spikes) * uIntensity * smoothstep(0.5, 0.35, d);
+    float spikes = (exp(-abs(c.x) * 120.0) + exp(-abs(c.y) * 120.0)) * (1.0 - smoothstep(0.02, 0.5, d)) * 0.7;
+    float a = (halo + spikes) * uIntensity * (1.0 - smoothstep(0.35, 0.5, d));
     vec3 col = mix(uColor, vec3(1.0), clamp(core, 0.0, 1.0));
     gl_FragColor = vec4(col * (a + core * uIntensity), a + core * uIntensity);
   }

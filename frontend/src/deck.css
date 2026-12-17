@@ -885,3 +885,175 @@
   font-size: 15px;
   line-height: 1.45;
 }
+
+/* Dependency towns in the countryside: the library's name over its town. */
+.town-labels {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 1;
+}
+
+.town-label {
+  position: absolute;
+  left: 0;
+  top: 0;
+  will-change: transform;
+  padding: 3px 8px;
+  border-radius: 4px;
+  background: rgba(20, 20, 24, 0.72);
+  color: #f3e3c3;
+  font: 600 12px var(--sans);
+  white-space: nowrap;
+}
+
+.town-label--dev {
+  color: #bdb6a8;
+  font-weight: 500;
+  font-size: 11px;
+}
+
+/* ───────── Walkthrough: a small panel of the same aluminium as the deck, sitting just above it ───────── */
+
+.walk {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--deck-h) + 40px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: 14;
+  width: min(560px, calc(100% - 32px));
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 16px;
+  padding: 14px 16px 14px 14px;
+  border-radius: 8px;
+  background: linear-gradient(var(--alu-1), var(--alu-2));
+  border-top: 1px solid #fff;
+  box-shadow: 0 1px 0 var(--alu-edge), 0 18px 40px rgba(0, 0, 0, 0.5);
+  color: var(--ink);
+  font-family: var(--sans);
+  animation: walk-in 0.25s ease-out;
+}
+
+@keyframes walk-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .walk {
+    animation: none;
+  }
+}
+
+/* The step counter reads like the deck's display. */
+.walk__screen {
+  grid-row: span 2;
+  align-self: start;
+  padding: 8px 10px;
+  border-radius: 5px;
+  background: var(--lcd);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.6);
+  color: var(--lcd-text);
+  font: 700 22px/1 var(--mono, ui-monospace, monospace);
+  font-variant-numeric: tabular-nums;
+}
+
+.walk__screen span {
+  color: var(--lcd-dim);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.walk__text h2 {
+  margin: 0 0 4px;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.walk__text p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: #45433f;
+  max-width: 60ch;
+}
+
+.walk__refocus {
+  margin-top: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: 600 13px var(--sans);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.walk__keys {
+  grid-column: 2;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.walk__skip {
+  margin-right: auto;
+  padding: 6px 2px;
+  border: 0;
+  background: none;
+  color: #5d5a54;
+  font: 600 13px var(--sans);
+  cursor: pointer;
+}
+
+.walk__skip:hover {
+  color: var(--ink);
+}
+
+.deck-key.walk__next {
+  background: var(--signal);
+  box-shadow: 0 3px 0 var(--signal-lip), inset 0 1px 0 #ffe58a;
+}
+
+.deck-key.walk__next:hover:not(:disabled) {
+  background: #ffd23a;
+}
+
+@media (max-width: 760px) {
+  .walk {
+    width: calc(100% - 16px);
+    bottom: calc(var(--deck-h) + 64px + env(safe-area-inset-bottom, 0px));
+    padding: 12px;
+    gap: 2px 12px;
+  }
+
+  .walk__screen {
+    font-size: 18px;
+    padding: 6px 8px;
+  }
+
+  .walk__text h2 {
+    font-size: 16px;
+  }
+
+  .walk__text p {
+    font-size: 13.5px;
+  }
+
+  .walk__keys {
+    grid-column: 1 / -1;
+  }
+
+  .deck-key.walk__next,
+  .walk__keys .deck-key {
+    min-height: 44px;
+  }
+}

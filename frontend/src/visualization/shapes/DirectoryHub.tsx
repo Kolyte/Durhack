@@ -13,6 +13,9 @@ import { sunTexture } from './planets';
 const HUB_COLORS = [PALETTE.teal, PALETTE.lavender, PALETTE.cyan, PALETTE.pink];
 
 /** A directory: a glowing plaza in Code City, a star in the Dependency Galaxy. Lights up on chords. */
+/** Districts in Code City are paved squares (their colour is on the kerb). */
+const PAVEMENT = '#3a3842';
+
 export const DirectoryHub = memo(function DirectoryHub({
   group,
   layout,
@@ -46,7 +49,8 @@ export const DirectoryHub = memo(function DirectoryHub({
     const chord = readDecay(pulses.hub, group.key, delta, 1.2);
     const beat = pulses.ground; // decayed by <Ground/>
     const base = active ? 0.45 : 0.14;
-    if (glow.current) glow.current.emissiveIntensity = base + chord * 0.9 + beat * 0.25;
+    // City: the district is paved ground with a coloured kerb; it only glows its colour while it plays.
+    if (glow.current) glow.current.emissiveIntensity = (active ? 0.16 : 0.025) + chord * 0.45 + beat * 0.06;
     if (starGlow.current) starGlow.current.emissiveIntensity = base + 0.3 + chord * 0.9 + beat * 0.1;
     if (halo.current) halo.current.opacity = 0.06 + chord * 0.12 + (active ? 0.05 : 0);
     corona.uniforms.uIntensity.value = 0.55 + chord * 0.8 + beat * 0.2 + (active ? 0.25 : 0);
@@ -56,13 +60,15 @@ export const DirectoryHub = memo(function DirectoryHub({
   // Both looks stay mounted and are shown/hidden per view, so their shaders are compiled once and
   // switching views never rebuilds them.
   const city = mode === 'city';
+  const kerb = useMemo(() => new THREE.Color(PAVEMENT).lerp(new THREE.Color(color), 0.35).offsetHSL(0, 0, 0.08), [color]);
   return (
     <group ref={ref}>
       <group visible={city}>
         <mesh position={[0, -0.06, 0]}>
           <boxGeometry args={[layout.width, 0.12, layout.depth]} />
-          <meshStandardMaterial ref={glow} color={PALETTE.navy} emissive={color} emissiveIntensity={0.2} roughness={0.8} />
-          <Edges color={color} />
+          <meshStandardMaterial ref={glow} color={PAVEMENT} emissive={color} emissiveIntensity={0.03} roughness={0.85} />
+          {/* A kerb just tinted with the district's colour; a bright outline made each district look like a tile. */}
+          <Edges color={kerb} />
         </mesh>
       </group>
       <group visible={!city}>

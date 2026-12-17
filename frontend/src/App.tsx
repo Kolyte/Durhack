@@ -23,11 +23,10 @@ import { ShopPanel } from './components/ShopPanel';
 import { HistoryPanel } from './components/HistoryPanel';
 import { closeHistory, openHistory } from './state/history';
 import { RecordingIndicator } from './components/RecordButton';
-import { initShop, openShop, shopStore } from './state/shop';
+import { activeLook, initShop, openShop, shopStore } from './state/shop';
 import { initAccount } from './state/account';
 import { TourGuide } from './components/TourGuide';
 import { HowToRead } from './components/HowToRead';
-import { seenHowTo } from './state/howto';
 import { NowPlayingCaption, NowPlayingTag } from './components/NowPlaying';
 import { LibraryTag } from './visualization/shapes/LibraryMoons';
 import { Deck, type Drawer } from './components/deck/Deck';
@@ -43,7 +42,11 @@ import type { MetricOverlay, ViewMode } from './types';
 import type { TourState } from './visualization/CameraRig';
 import { CodeSculpture } from './visualization/CodeSculpture';
 import { computeLayout } from './visualization/layouts';
+import { Walkthrough } from './components/Walkthrough';
+import { seenWalkthrough, startWalkthrough, walkSteps, walkStore } from './state/walkthrough';
+import { worldDef } from './cosmetics/catalog';
 import { HubLabelLayer } from './visualization/HubLabels';
+import { TownLabelLayer } from './visualization/worlds/TownLabels';
 
 export default function App() {
   const { nodes, edges, libraries, meta, phase, status, compose, loadMore, needsSignIn } = useComposeStream();
@@ -211,10 +214,29 @@ export default function App() {
     },
     [model, dna],
   );
-  // First visit: explain how to read the scene once the first repo is ready.
+  // The walkthrough: flies round the city explaining what's what, using this repo's own files.
+  const startWalk = useCallback(() => {
+    const world = worldDef(activeLook(shopStore.get()).world);
+    const hasTowns = !!world.land && libraries.some((m) => m.dependencies.length + m.devDependencies.length > 0);
+    const touch = window.matchMedia('(pointer: coarse)').matches;
+    setMode('city');
+    setSelectedId(null);
+    setTour('off');
+    setHowto(false);
+    startWalkthrough(walkSteps(model, cityLayout, hasTowns, touch));
+  }, [model, cityLayout, libraries]);
+  const walking = useStoreSelector(walkStore, (w) => w.step >= 0);
+
+  // First visit: the walkthrough once the first repo is ready (the legend card stays on the "?" button).
   useEffect(() => {
-    if (phase === 'ready' && model.files.size > 0 && !seenHowTo()) setHowto(true);
-  }, [phase, model.files.size]);
+    if (phase !== 'ready' || model.files.size === 0) return;
+    if (!seenWalkthrough()) {
+      // A moment for the city to finish building before the camera moves.
+      const id = window.setTimeout(startWalk, 1200);
+      return () => window.clearTimeout(id);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase, model.files.size > 0]);
 
   const onTourInterrupt = useCallback(() => setTour((t) => (t === 'running' ? 'paused' : t)), []);
 
@@ -301,6 +323,7 @@ export default function App() {
             <p>{status}</p>
           </div>
         )}
+        {hasRepo && <TownLabelLayer />}
         {hasRepo && <HubLabelLayer groups={model.groups} activeKey={activeGroup ?? selected?.group ?? null} />}
         {hasRepo && <HoverTooltip model={model} />}
         {needsSound && (
@@ -334,6 +357,7 @@ export default function App() {
         <Landing phase={phase} status={status} onOpen={onCompose} />
       )}
 
+      {hasRepo && <TownLabelLayer />}
       {hasRepo && <HubLabelLayer groups={model.groups} activeKey={activeGroup ?? selected?.group ?? null} />}
       {hasRepo && <NowPlayingTag model={model} />}
       {hasRepo && <LibraryTag />}
@@ -370,6 +394,7 @@ export default function App() {
         mode={mode}
         onClose={() => setHowto(false)}
         onTour={phase === 'ready' && tour === 'off' ? () => onTour('start') : undefined}
+        onWalk={phase === 'ready' && model.files.size > 0 ? startWalk : undefined}
         onShortcuts={
           compact
             ? undefined
@@ -381,7 +406,8 @@ export default function App() {
       />
       <ShopPanel />
       <HistoryPanel />
-      {hasRepo && phase === 'ready' && !selected && !howto && tour === 'off' && <FirstVisitHint />}
+      {hasRepo && phase === 'ready' && !selected && !howto && !walking && tour === 'off' && seenWalkthrough() && <FirstVisitHint />}
+      {hasRepo && <Walkthrough onTour={phase === 'ready' ? () => onTour('start') : undefined} />}
       <RecordingIndicator />
       <Toast />
 

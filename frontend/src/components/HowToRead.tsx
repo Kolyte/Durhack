@@ -1,4 +1,4 @@
-import { Keyboard, Route, X } from 'lucide-react';
+import { Compass, Keyboard, Route, X } from 'lucide-react';
 import { useEffect } from 'react';
 import { markSeen } from '../state/howto';
 import type { ViewMode } from '../types';
@@ -122,12 +122,15 @@ export function HowToRead({
   mode,
   onClose,
   onTour,
+  onWalk,
   onShortcuts,
 }: {
   open: boolean;
   mode: ViewMode;
   onClose: () => void;
   onTour?: () => void;
+  /** Replays the walkthrough (camera flies to each thing it explains). */
+  onWalk?: () => void;
   onShortcuts?: () => void;
 }) {
   // Marked as seen when it's closed (not when it opens): the page can re-mount while a repo loads.
@@ -169,9 +172,20 @@ export function HowToRead({
           )}
         </ul>
         <div className="howto__actions">
-          {onTour && (
+          {onWalk && (
             <button
               className="btn btn--primary"
+              onClick={() => {
+                close();
+                onWalk();
+              }}
+            >
+              <Compass size={16} /> Show me around
+            </button>
+          )}
+          {onTour && (
+            <button
+              className={onWalk ? 'btn btn--ghost' : 'btn btn--primary'}
               onClick={() => {
                 close();
                 onTour();

@@ -31,7 +31,7 @@ const spiralFragment = /* glsl */ `
   varying vec3 vColor;
   void main() {
     float d = length(gl_PointCoord - 0.5);
-    float a = smoothstep(0.5, 0.0, d);
+    float a = (1.0 - smoothstep(0.0, 0.5, d));
     gl_FragColor = vec4(vColor * a, a);
   }
 `;
@@ -62,7 +62,7 @@ const nebulaFragment = /* glsl */ `
   void main() {
     vec2 p = vUv * 3.0 + uSeed;
     float n = fbm(p + vec2(uTime * 0.01, -uTime * 0.007) + fbm(p * 1.7));
-    float edge = smoothstep(0.5, 0.05, length(vUv - 0.5));
+    float edge = (1.0 - smoothstep(0.05, 0.5, length(vUv - 0.5)));
     float a = smoothstep(0.35, 0.95, n) * edge * uOpacity;
     vec3 col = mix(uColorA, uColorB, smoothstep(0.3, 0.9, fbm(p * 0.8 + 5.0)));
     gl_FragColor = vec4(col * a, a);
@@ -78,7 +78,7 @@ const coreFragment = /* glsl */ `
     float d = length(c);
     float glow = exp(-d * 9.0) * 1.2 + exp(-d * 22.0);
     // Faint diffraction spikes.
-    float spikes = (exp(-abs(c.x) * 160.0) + exp(-abs(c.y) * 160.0)) * smoothstep(0.5, 0.0, d) * 0.5;
+    float spikes = (exp(-abs(c.x) * 160.0) + exp(-abs(c.y) * 160.0)) * (1.0 - smoothstep(0.0, 0.5, d)) * 0.5;
     float a = (glow + spikes) * uIntensity;
     gl_FragColor = vec4(uColor * a, a);
   }

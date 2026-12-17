@@ -46,6 +46,12 @@ function applyWorld(w: WorldDef) {
   m.asphalt.color.set(w.asphalt);
   m.park.color.set(w.park);
   m.park.emissive.set(w.parkGlow);
+  m.park.emissiveIntensity = 0.12;
+  if (w.land) {
+    // With countryside around, parks are lawns in the land's own colours, so they don't stand out as bright pads.
+    m.park.color.set(w.land.fields[0]).lerp(new THREE.Color(w.park), 0.25);
+    m.park.emissiveIntensity = 0.03;
+  }
   m.water.color.set(w.water);
   m.water.emissive.set(w.waterGlow);
   LAMP.set(w.lamp);
@@ -92,7 +98,8 @@ function buildScenery(plan: CityPlan, canopyColors: THREE.Color[]) {
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(g.w + 2, g.d + 2).rotateX(-Math.PI / 2).translate(g.x, GROUND_Y, g.z), m.asphalt);
   add(ground);
 
-  add(boxes(plan.parks.map((r) => ({ r, h: 0.1, y: GROUND_Y })), m.park));
+  // Parks lie flat on the ground, like lawns, not raised blocks.
+  add(boxes(plan.parks.map((r) => ({ r, h: 0.025, y: GROUND_Y })), m.park));
 
   if (plan.river) {
     const r = plan.river;
@@ -129,11 +136,11 @@ function buildScenery(plan: CityPlan, canopyColors: THREE.Color[]) {
   add(instanced(new THREE.SphereGeometry(0.055, 8, 6), m.bulb, plan.lamps.map(([x, z]) => at(x, GROUND_Y + 0.72, z))));
 
   // Park trees, with a few colour variations.
-  add(instanced(new THREE.CylinderGeometry(0.03, 0.045, 0.3, 5), m.trunk, plan.trees.map(([x, z, s]) => at(x, GROUND_Y + 0.1 + 0.15 * s, z, 0, s))));
+  add(instanced(new THREE.CylinderGeometry(0.03, 0.045, 0.3, 5), m.trunk, plan.trees.map(([x, z, s]) => at(x, GROUND_Y + 0.025 + 0.15 * s, z, 0, s))));
   const canopies = instanced(
     new THREE.IcosahedronGeometry(0.26, 0),
     m.canopy,
-    plan.trees.map(([x, z, s], i) => at(x, GROUND_Y + 0.1 + 0.42 * s, z, i, s)),
+    plan.trees.map(([x, z, s], i) => at(x, GROUND_Y + 0.025 + 0.42 * s, z, i, s)),
   );
   if (canopies) {
     plan.trees.forEach((_, i) => canopies.setColorAt(i, canopyColors[i % canopyColors.length]));

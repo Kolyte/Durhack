@@ -115,8 +115,38 @@ export interface CityPlan {
   trees: [number, number, number][];
   /** Where streets leave the city (at the edge of its ground), and which way: the country roads continue them. */
   exits: { x: number; z: number; dx: number; dz: number }[];
+  /** The street grid, for traffic: streets along x (at z, from x0 to x1) and along z (at x, from z0 to z1). */
+  streets: { h: { z: number; x0: number; x1: number }[]; v: { x: number; z0: number; z1: number }[] };
   /** Changes only when the city's shape changes (used to avoid rebuilding scenery). */
   signature: string;
+}
+
+/**
+ * A drive along the city's streets from near point a to near point b (both [x, z]): onto the nearest
+ * cross street, along it to a street that links the two, then along to the end. Every leg runs along a
+ * street; returns the corners, or null if the grid can't connect them.
+ */
+export function streetRoute(streets: CityPlan['streets'], a: [number, number], b: [number, number]): [number, number][] | null {
+  if (!streets.h.length) return null;
+  const nearestH = (z: number) => streets.h.reduce((best, h) => (Math.abs(h.z - z) < Math.abs(best.z - z) ? h : best));
+  const ha = nearestH(a[1]), hb = nearestH(b[1]);
+  const clampX = (x: number, h: { x0: number; x1: number }) => Math.min(h.x1, Math.max(h.x0, x));
+  const start: [number, number] = [clampX(a[0], ha), ha.z];
+  const end: [number, number] = [clampX(b[0], hb), hb.z];
+  if (Math.abs(ha.z - hb.z) < 1e-3) return [start, end];
+  // A linking street must reach both cross streets (with a little slack for rounding).
+  const lo = Math.min(ha.z, hb.z) + 1e-3, hi = Math.max(ha.z, hb.z) - 1e-3;
+  let best: number | null = null, cost = Infinity;
+  for (const v of streets.v) {
+    if (v.z0 > lo || v.z1 < hi) continue;
+    const c = Math.abs(start[0] - v.x) + Math.abs(end[0] - v.x);
+    if (c < cost) {
+      cost = c;
+      best = v.x;
+    }
+  }
+  if (best === null) return null;
+  return [start, [best, ha.z], [best, hb.z], end];
 }
 
 const LOT = 1.35; // spacing between building lots
@@ -146,7 +176,7 @@ function cityLayout(model: RepoModel): Layout {
   });
   if (blocks.length === 0) {
     const ground = { x: 0, z: 0, w: 10, d: 10 };
-    return { mode: 'city', files, hubs, branches: [], center: [0, 0, 0], radius: 8, bounds: NO_BOUNDS, city: { ground, parks: [], river: null, bridges: [], dashes: [], lamps: [], trees: [], exits: [], signature: '' } };
+    return { mode: 'city', files, hubs, branches: [], center: [0, 0, 0], radius: 8, bounds: NO_BOUNDS, city: { ground, parks: [], river: null, bridges: [], dashes: [], lamps: [], trees: [], exits: [], streets: { h: [], v: [] }, signature: '' } };
   }
 
   // Row packing to a roughly square city.
@@ -162,7 +192,8 @@ function cityLayout(model: RepoModel): Layout {
     rows[rows.length - 1].push(b);
     x += b.w + ROAD;
   }
-  const riverAfter = rows.length >= 2 ? Math.floor(rows.length / 2) - 1 : -1;
+  // No river through the city: water cut across the districts read as lakes on a floating plate.
+  const riverAfter = -1;
 
   const parks: Rect[] = [];
   const dashes: CityPlan['dashes'] = [];
@@ -264,6 +295,15 @@ function cityLayout(model: RepoModel): Layout {
     exits.push({ x: vx, z: -EDGE, dx: 0, dz: -1 }, { x: vx, z: depthTotal + EDGE, dx: 0, dz: 1 });
   }
 
+  // The street grid, for traffic. Streets between districts reach the cross streets at both ends.
+  const streets: CityPlan['streets'] = {
+    h: hRoads.map((z) => ({ z, x0: -ROAD / 2, x1: width + ROAD / 2 })),
+    v: [
+      ...[-ROAD / 2, width + ROAD / 2].map((x) => ({ x, z0: hRoads[0], z1: hRoads[hRoads.length - 1] })),
+      ...vSegments.map((v) => ({ x: v.x, z0: v.z0 - ROAD / 2, z1: v.z1 + ROAD / 2 })),
+    ],
+  };
+
   // Centre everything on the origin.
   const ox = width / 2;
   const oz = depthTotal / 2;
@@ -279,6 +319,10 @@ function cityLayout(model: RepoModel): Layout {
     lamps: lamps.map(([lx, lz]) => [lx - ox, lz - oz] as [number, number]),
     trees: trees.map(([tx, tz, sc]) => [tx - ox, tz - oz, sc] as [number, number, number]),
     exits: exits.map((e) => ({ ...e, x: e.x - ox, z: e.z - oz })),
+    streets: {
+      h: streets.h.map((h) => ({ z: h.z - oz, x0: h.x0 - ox, x1: h.x1 - ox })),
+      v: streets.v.map((v) => ({ x: v.x - ox, z0: v.z0 - oz, z1: v.z1 - oz })),
+    },
     signature: '',
   };
   plan.signature = [plan.ground.w, plan.ground.d, parks.length, bridges.length, dashes.length, trees.length, lamps.length]

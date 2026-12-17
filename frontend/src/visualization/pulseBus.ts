@@ -39,3 +39,6 @@ export function readDecay(map: Map<string, number>, key: string, delta: number, 
 /** Positions of files as currently rendered (written by shapes, read by cables and the camera). */
 export const livePositions = new Map<string, [number, number, number]>();
 export const liveHubPositions = new Map<string, [number, number, number]>();
+
+/** Where the named library towns are (for the walkthrough's camera and the town labels); empty without land. */
+export const liveTowns: { x: number; y: number; z: number; name: string; dev: boolean }[] = [];

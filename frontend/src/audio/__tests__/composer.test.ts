@@ -193,16 +193,15 @@ describe('code city plan', () => {
   const overlaps = (a: { x: number; z: number; w: number; d: number }, b: typeof a) =>
     Math.abs(a.x - b.x) * 2 < a.w + b.w - 1e-6 && Math.abs(a.z - b.z) * 2 < a.d + b.d - 1e-6;
 
-  it('packs districts and parks without overlaps, with a river crossed by bridges', () => {
+  it('packs districts and parks without overlaps, on dry land', () => {
     const layout = computeLayout(many, 'city', null);
     const plan = layout.city!;
     const districts = [...layout.hubs.values()].map((h) => ({ x: h.pos[0], z: h.pos[2], w: h.width, d: h.depth }));
     for (let i = 0; i < districts.length; i++) for (let j = i + 1; j < districts.length; j++) expect(overlaps(districts[i], districts[j])).toBe(false);
     for (const p of plan.parks) for (const d of districts) expect(overlaps(p, d)).toBe(false);
-    expect(plan.river).not.toBeNull();
-    for (const d of districts) expect(overlaps(plan.river!, d)).toBe(false);
-    expect(plan.bridges.length).toBeGreaterThanOrEqual(2);
-    for (const b of plan.bridges) expect(Math.abs(b.z - plan.river!.z)).toBeLessThan(0.01);
+    // No water cut through the city.
+    expect(plan.river).toBeNull();
+    expect(plan.bridges).toHaveLength(0);
     expect(plan.trees.length).toBeGreaterThan(0);
   });
 
