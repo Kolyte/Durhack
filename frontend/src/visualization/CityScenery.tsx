@@ -25,7 +25,7 @@ function createMaterials() {
     park: new THREE.MeshStandardMaterial({ color: '#0c2a2c', emissive: '#0f766e', emissiveIntensity: 0.12, roughness: 0.9 }),
     water: new THREE.MeshStandardMaterial({ color: '#0b3a66', emissive: '#1d6fb8', emissiveIntensity: 0.4, roughness: 0.12, metalness: 0.35 }),
     deck: new THREE.MeshStandardMaterial({ color: '#1b2540', roughness: 0.7 }),
-    rail: new THREE.MeshStandardMaterial({ color: PALETTE.lavender, emissive: PALETTE.lavender, emissiveIntensity: 0.6, toneMapped: false }),
+    rail: new THREE.MeshStandardMaterial({ color: PALETTE.chalk, emissive: PALETTE.chalk, emissiveIntensity: 0.3, toneMapped: false }),
     dash: new THREE.MeshBasicMaterial({ color: '#fde68a', toneMapped: false }),
     pole: new THREE.MeshStandardMaterial({ color: '#1e293b' }),
     bulb: new THREE.MeshBasicMaterial({ color: '#fde68a', toneMapped: false }),
@@ -36,9 +36,9 @@ function createMaterials() {
 const getMats = () => (mats ??= createMaterials());
 
 // Base colours of the animated parts, set from the current world (see applyWorld).
-const LAMP = new THREE.Color('#fde68a');
+const LAMP = new THREE.Color('#ff8a3d');
 const DASH = new THREE.Color('#fde68a');
-const RAIL = new THREE.Color('#a78bfa');
+const RAIL = new THREE.Color('#8fb3d9');
 
 /** Recolours the shared scenery materials for a world from the shop. Colour changes never recompile shaders. */
 function applyWorld(w: WorldDef) {

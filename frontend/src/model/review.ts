@@ -131,11 +131,12 @@ export function computeReviewImpact(model: RepoModel, pr: PullRequest): ReviewIm
 }
 
 export const CHANGE_COLORS: Record<'added' | 'modified' | 'renamed' | 'impacted' | 'unchanged', string> = {
-  added: '#4ade80',
-  modified: '#fbbf24',
-  renamed: '#38bdf8',
-  impacted: '#a78bfa',
-  unchanged: '#334155',
+  added: '#7ccf8a',
+  modified: '#f2d16b',
+  renamed: '#cfe3f2',
+  // Rose: code that wasn't touched but could break.
+  impacted: '#ff7b8a',
+  unchanged: '#24507e',
 };
 
 /** Colour key for a change status (copied/changed draw like modified). */

@@ -49,6 +49,20 @@ Code review is now the main bottleneck for many teams, and the brief is built ar
 
 **Pricing benchmark:** CodeRabbit charged $24–72 per developer per month (annual billing) until December 2026, when it moved to usage credits. CodeScene sells PR risk analysis and hotspots to enterprises. A Team plan priced per PR author, below AI-review tools, fits Sonyx's narrower scope. Set the price shown in the app with `STRIPE_PRICE_LABEL`.
 
+### Play: battles, leaderboard and Wrapped
+
+The same maps also work as a game, under **Play** in the header:
+
+- **Battles** (`/battle.html`): two repos head to head, round by round across the five Code DNA axes, with a vote and a QR code for the result.
+- **Leaderboard** (`/ranking.html`): every public repo opened on Sonyx, ranked by Code DNA score.
+- **Wrapped** (`/wrapped.html`): your GitHub year as a one-minute music story and a share card. Its links turn the sound on.
+
+These came back from `main`. The paid shop and city skins did not: they made the work tools look like a toy.
+
+### QR codes
+
+Every shareable map has a **QR code** button: a repo (in the share bar), a pull request review (in the review panel) and a battle result. Scanning opens the 3D map on a phone. The dialog downloads the bare code as PNG or SVG, or a **printable card** (1200×1500 PNG) with the code, the repo or PR name and the address, for an office wall, a booth or the last slide of a talk. Codes are generated in the browser (`qrcode` package), dark on white with a quiet zone so any phone camera reads them. Private repos have no public link, so no QR code.
+
 ### Optional: sound
 
 Sonyx started as a DurHack project that turns code into music, and that layer is still there, off by default. Press **Sound on** in the bottom bar to hear the structure: each folder plays as an instrument, imports become melodies, and the camera tour follows the music. Seven styles are available once sound is on.
@@ -68,6 +82,24 @@ Sonyx started as a DurHack project that turns code into music, and that layer is
 | Code DNA modularity | — | Spacing between clusters |
 
 The piece is deterministic: the same repo always composes the same music, because the random generator is seeded from the repo name. The arrangement builds up over time: pad → lead (bar 2) → bass (bar 4) → arpeggio (bar 6) → drums (bar 8).
+
+## Design
+
+The look is meant to be Sonyx's own rather than the default look of generated interfaces. Designers' lists of those defaults agree on the same handful: Inter, purple-to-blue gradients, frosted glass cards, neon accents on near-black, all-caps labels above every heading, identical rounded cards, and copy full of dot-separated meta lines. Sonyx had most of them.
+
+The fix is a theme taken from the subject. Sonyx draws code as a city, so the interface borrows from a **city planning office**:
+
+| | Choice | Why |
+|---|---|---|
+| Ground | Blueprint blue `#12345a`, ink-blue sheets `#0c2340` | Cyanotype site plans, not a black void |
+| Linework | Chalk `#8fb3d9` hairlines, square corners | Drawing sheets have square corners |
+| Accent | Survey orange `#ff8a3d`, actions only | One colour that means "do this" |
+| Data | Heat scale: pale cyan, yellow, orange, red | Hotter means more complex; no purple |
+| Review | Green added, yellow modified, rose "could break" | Rose reads as a warning without being an error |
+| Type | Overpass and Overpass Mono, self-hosted | Overpass descends from Highway Gothic, the US road-sign face; mono only for paths and figures |
+| Signature | The drawing **title block** (landing page, review panel, QR card) | Engineering drawings summarise a sheet in its corner; Sonyx summarises a PR the same way |
+
+The 3D scene follows: the default world is a matte blueprint site plan (no stars, no glow), districts are quiet blue tints, and buildings take the heat scale. Copy is plain sentences in sentence case: no eyebrows, no "·" meta strings, no arrows on buttons, no sparkle icons for AI features.
 
 ## Architecture
 
@@ -216,7 +248,7 @@ Every repo gets a README badge and a share link, so the map is one click away fr
 ```
 
 - `/badge/{owner}/{repo}.svg` shows the repo's Code DNA score, or "view map" before its first analysis. It is cached for an hour. Scores are stored in Postgres (`repo_analyses`); the old public leaderboard API still exists but nothing in the UI links to it.
-- `/r/{owner}/{repo}` is a share link. Chat apps and social sites read its Open Graph and Twitter tags (title, description, a 1200×630 preview image from `/og/...png`). People who click go straight to the map.
+- `/r/{owner}/{repo}` is a share link (it's also what the repo's QR code opens). Chat apps and social sites read its Open Graph and Twitter tags (title, description, a 1200×630 preview image from `/og/...png`). People who click go straight to the map.
 - Pull request reviews have their own link: **Copy review link** in the review panel gives `/?pr=owner/repo/pull/123`.
 - In the app, the Code DNA panel has **↗ Share** (it uses the phone's share sheet, or copies the link) and **🏷️ README badge** (copy-paste Markdown).
 - Preview images are drawn on the server with Java2D. The Docker image installs DejaVu fonts for that.

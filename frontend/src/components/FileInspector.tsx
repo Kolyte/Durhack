@@ -1,4 +1,4 @@
-import { ExternalLink, Github, Loader2, Music2, Sparkles, X } from 'lucide-react';
+import { BookOpen, ExternalLink, Github, Loader2, Music2, X } from 'lucide-react';
 import { audioEngine, engineStore } from '../audio/AudioEngine';
 import { describeFile } from '../audio/composer';
 import { PRESETS } from '../audio/presets';
@@ -75,7 +75,7 @@ function WhatItsFor({ file, model, meta }: { file: FileInfo; model: RepoModel; m
       )}
       {enabled && !gemini && meta && (
         <button className="btn btn--ghost btn--block btn--ai" onClick={ask} disabled={state === 'loading'}>
-          {state === 'loading' ? <Loader2 size={14} className="spin" /> : <Sparkles size={14} />}
+          {state === 'loading' ? <Loader2 size={14} className="spin" /> : <BookOpen size={14} />}
           {state === 'loading' ? 'Asking Gemini…' : 'Explain with Gemini'}
           {!me.canUsePro && <span className="plan-badge plan-badge--pro">Team</span>}
         </button>
@@ -162,8 +162,8 @@ export function FileInspector({
             <>
               <strong>{change.file.status === 'added' ? 'Added' : change.file.status === 'renamed' ? 'Renamed' : 'Changed'} in this PR</strong>{' '}
               <span className="add">+{change.file.additions}</span> <span className="del">−{change.file.deletions}</span>
-              {file.dependents.length > 0 && <> · {file.dependents.length} files on the map import it</>}
-              {change.file.hotspot && <> · hotspot: review carefully</>}
+              {file.dependents.length > 0 && <>. {file.dependents.length} files on the map import it</>}
+              {change.file.hotspot && <>. It's a hotspot: review it carefully.</>}
             </>
           ) : (
             <>

@@ -9,6 +9,7 @@ import {
   GitPullRequest,
   GitPullRequestClosed,
   Link2,
+  QrCode,
   Scissors,
   ShieldAlert,
   ShieldCheck,
@@ -23,6 +24,7 @@ import type { RepoModel } from '../model/repoModel';
 import { reviewStore } from '../state/review';
 import { toast } from '../state/account';
 import { useStoreSelector } from '../state/store';
+import { QrDialog } from './QrDialog';
 
 const LEGEND: [keyof typeof CHANGE_COLORS, string][] = [
   ['added', 'Added'],
@@ -77,6 +79,7 @@ export function ReviewPanel({
   const highlight = useStoreSelector(reviewStore, (s) => s.highlight);
   const [showAll, setShowAll] = useState(false);
   const [order, setOrder] = useState<Order>('reading');
+  const [qrOpen, setQrOpen] = useState(false);
 
   const brief = useMemo(() => computeReviewBrief(model, impact), [model, impact]);
   const owners = useMemo(() => {
@@ -96,17 +99,29 @@ export function ReviewPanel({
     <aside className={`review${embedded ? ' review--embedded' : ' panel'}`} aria-label="Pull request review">
       <div className="panel__head">
         <div className="review__head">
-          <div className="eyebrow">
-            {pr.repo} · #{pr.number}
-          </div>
-          <h2 className="review__title">{pr.title || `Pull request #${pr.number}`}</h2>
+          <h2 className="review__title">{pr.title || `Pull request ${pr.number}`}</h2>
           <div className="review__meta">
             <StateBadge pr={pr} />
-            <span>
-              {pr.author && <>by @{pr.author} · </>}
-              {pr.headRef} → {pr.baseRef}
-            </span>
           </div>
+          {/* A drawing title block: what this sheet is, and where it comes from. */}
+          <dl className="review__block">
+            <div>
+              <dt>Pull request</dt>
+              <dd>
+                {pr.repo} #{pr.number}
+              </dd>
+            </div>
+            <div>
+              <dt>Author</dt>
+              <dd>{pr.author ? `@${pr.author}` : 'Unknown'}</dd>
+            </div>
+            <div className="review__block-wide">
+              <dt>Merging</dt>
+              <dd>
+                {pr.headRef} into {pr.baseRef}
+              </dd>
+            </div>
+          </dl>
         </div>
         {/* On phones the sheet has its own close button; exiting the review is in the actions below. */}
         {!embedded && (
@@ -122,7 +137,7 @@ export function ReviewPanel({
             <Risk.icon size={15} /> {Risk.label}
           </span>
           <span className="brief__effort" title="Focused review at 300–500 lines an hour (lockfiles and generated files left out)">
-            {minutesLabel(brief.minutes)} · {brief.lines.toLocaleString()} lines
+            {minutesLabel(brief.minutes)} for {brief.lines.toLocaleString()} lines
           </span>
         </div>
         <ul className="brief__reasons">
@@ -164,7 +179,7 @@ export function ReviewPanel({
             <ul>
               {brief.parts.slice(0, 5).map((p) => (
                 <li key={p.label + p.paths[0]}>
-                  <code>{p.label}</code> · {p.paths.length} {p.paths.length === 1 ? 'file' : 'files'}, {p.lines} lines
+                  <code>{p.label}</code>: {p.paths.length} {p.paths.length === 1 ? 'file' : 'files'}, {p.lines} lines
                 </li>
               ))}
             </ul>
@@ -293,6 +308,17 @@ export function ReviewPanel({
         <button className="btn btn--ghost btn--sm" onClick={() => void copy(link, 'Review link copied')}>
           <Link2 size={14} /> Copy link
         </button>
+        <button className="btn btn--ghost btn--sm" onClick={() => setQrOpen(true)}>
+          <QrCode size={14} /> QR code
+        </button>
+        {qrOpen && (
+          <QrDialog
+            url={link}
+            title={`${pr.repo} #${pr.number}`}
+            subtitle={`Scan to review "${pr.title}" on the map.`}
+            onClose={() => setQrOpen(false)}
+          />
+        )}
         <button className="btn btn--ghost btn--sm" onClick={() => reviewStore.set({ highlight: !highlight })} aria-pressed={highlight}>
           {highlight ? <EyeOff size={14} /> : <Eye size={14} />} {highlight ? 'Show metrics' : 'Show changes'}
         </button>

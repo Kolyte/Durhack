@@ -11,8 +11,8 @@ export function HoverTooltip({ model }: { model: RepoModel }) {
       <strong>{f.path.split('/').pop()}</strong>
       <span>
         {f.loc} lines
-        {f.role === 'source' || f.role === 'test' ? ` · complexity ${f.complexity}` : ''}
-        {f.degree ? ` · ${f.degree} links` : ''}
+        {f.role === 'source' || f.role === 'test' ? `, complexity ${f.complexity}` : ''}
+        {f.degree ? `, ${f.degree} links` : ''}
       </span>
     </div>
   );

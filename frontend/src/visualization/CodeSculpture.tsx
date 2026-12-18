@@ -212,8 +212,8 @@ export function CodeSculpture({ model, layout, mode, overlay, selectedId, active
       <fog attach="fog" args={[fogColor, 20, 120]} />
       <ambientLight intensity={0.35} />
       <hemisphereLight args={['#7dd3fc', '#1e1b4b', 0.35]} />
-      <pointLight position={[layout.radius, layout.radius, layout.radius]} intensity={60} distance={layout.radius * 5} color={PALETTE.teal} />
-      <pointLight position={[-layout.radius, layout.radius * 0.6, -layout.radius]} intensity={45} distance={layout.radius * 5} color={PALETTE.pink} />
+      <pointLight position={[layout.radius, layout.radius, layout.radius]} intensity={60} distance={layout.radius * 5} color={PALETTE.cyan} />
+      <pointLight position={[-layout.radius, layout.radius * 0.6, -layout.radius]} intensity={45} distance={layout.radius * 5} color={PALETTE.lavender} />
 
       <group visible={!city || world.stars}>
         <Starfield count={LOW_POWER ? 5000 : 12000} />

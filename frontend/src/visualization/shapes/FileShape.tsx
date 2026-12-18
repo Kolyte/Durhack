@@ -29,7 +29,7 @@ interface Props {
   style: StyleId;
 }
 
-const DARK = new THREE.Color('#0b1226');
+const DARK = new THREE.Color('#0c2340');
 // Explicit defaults: React Three Fiber keeps a previous value when a prop disappears, so a part that
 // had a rotation/offset/scale in one view must be reset explicitly in the next.
 const ORIGIN: [number, number, number] = [0, 0, 0];

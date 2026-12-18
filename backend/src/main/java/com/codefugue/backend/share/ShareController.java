@@ -2,6 +2,7 @@ package com.codefugue.backend.share;
 
 import com.codefugue.backend.ranking.RankingEntry;
 import com.codefugue.backend.ranking.RankingRepository;
+import com.codefugue.backend.wrapped.WrappedService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.CacheControl;
@@ -14,12 +15,13 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.time.Duration;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 
 /**
  * Sharing a map with teammates:
  *  - /badge/{owner}/{repo}.svg: a README badge with the repo's Code DNA score.
- *  - /r/{owner}/{repo}: share links. Chat apps and social sites read their Open Graph tags
+ *  - /r/{owner}/{repo} and /w/{login} (Wrapped): share links. Chat apps and social sites read their Open Graph tags
  *    (title, description, preview image) without running JavaScript; people are sent straight on to the app.
  *  - /og/...png: the preview images.
  */
@@ -30,9 +32,11 @@ public class ShareController {
     private static final MediaType SVG = MediaType.valueOf("image/svg+xml");
 
     private final RankingRepository rankings;
+    private final WrappedService wrapped;
 
-    public ShareController(RankingRepository rankings) {
+    public ShareController(RankingRepository rankings, WrappedService wrapped) {
         this.rankings = rankings;
+        this.wrapped = wrapped;
     }
 
     @GetMapping("/badge/{owner}/{repo}.svg")
@@ -72,6 +76,36 @@ public class ShareController {
         String target = "/?repo=" + ref.full();
         String image = origin() + "/og/r/" + ref.full() + ".png";
         return html(page(title, description, image, origin() + "/r/" + ref.full(), target));
+    }
+
+    /** Short address printed on Wrapped share images. */
+    @GetMapping({"/wrapped", "/wrapped/"})
+    public ResponseEntity<Void> wrappedHome() {
+        return ResponseEntity.status(302).header("Location", "/wrapped.html").build();
+    }
+
+    @GetMapping(value = "/w/{login}", produces = MediaType.TEXT_HTML_VALUE)
+    public ResponseEntity<String> wrappedPage(@PathVariable String login) {
+        if (!WrappedService.validLogin(login)) return ResponseEntity.status(302).header("Location", "/wrapped.html").build();
+        String title = "@" + login + "'s Sonyx Wrapped: their GitHub year as music";
+        String description = "Top languages become genres, the biggest repo becomes the hit single. Get yours.";
+        return html(page(title, description, origin() + "/og/w/" + login + ".png", origin() + "/w/" + login,
+                "/wrapped.html?u=" + login));
+    }
+
+    @GetMapping("/og/w/{login}.png")
+    public ResponseEntity<byte[]> wrappedImage(@PathVariable String login) throws Exception {
+        if (!WrappedService.validLogin(login)) return ResponseEntity.notFound().build();
+        try {
+            Map<String, Object> w = wrapped.wrap(login);
+            @SuppressWarnings("unchecked")
+            Map<String, String> persona = (Map<String, String>) w.get("persona");
+            return png(OgImages.wrappedCard((String) w.get("login"), (String) w.get("name"), (String) w.get("genre"),
+                    persona.get("title"), (int) w.get("score"), (long) w.get("stars"), (int) w.get("repos")));
+        } catch (Exception e) {
+            // GitHub unavailable: a generic Wrapped card still makes a nice preview.
+            return png(OgImages.wrappedCard(login, "@" + login, null, null, 0, 0, 0));
+        }
     }
 
     @GetMapping("/og/r/{owner}/{repo}.png")

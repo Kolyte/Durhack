@@ -27,8 +27,8 @@ export function TourGuide({ tour, onTour }: { tour: TourState; onTour: (a: Actio
     <section className="tour-guide panel" aria-label="Guided tour" aria-live="polite">
       <div className="tour-guide__head">
         <span className="eyebrow">
-          Tour · stop {s.sectionIndex + 1} of {n}
-          {tour === 'paused' && <span className="tour-guide__paused"> · paused</span>}
+          Stop {s.sectionIndex + 1} of {n}
+          {tour === 'paused' && <span className="tour-guide__paused"> (paused)</span>}
         </span>
         <button className="btn btn--icon" onClick={() => onTour('exit')} aria-label="Exit tour">
           <X size={18} />

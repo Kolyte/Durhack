@@ -136,8 +136,8 @@ function instancedAt(geometry: THREE.BufferGeometry, material: THREE.Material, m
   return mesh;
 }
 
-const FLOWER_COLORS = ['#f472b6', '#a78bfa', '#fde68a', '#f9a8d4', '#7dd3fc'].map((c) => new THREE.Color(c));
-const CAP_COLORS = ['#2dd4bf', '#38bdf8', '#f472b6', '#a78bfa'].map((c) => new THREE.Color(c));
+const FLOWER_COLORS = ['#f2d16b', '#ff8a3d', '#eef3f8', '#9ad1d4', '#e5484d'].map((c) => new THREE.Color(c));
+const CAP_COLORS = ['#9ad1d4', '#cfe3f2', '#f2d16b', '#ff8a3d'].map((c) => new THREE.Color(c));
 
 function buildFloor(radius: number, lowPower: boolean) {
   const rng = mulberry32(99);
@@ -192,7 +192,7 @@ function buildFloor(radius: number, lowPower: boolean) {
   objects.push(caps);
 
   // Roots spreading from the trunk, half buried.
-  const rootMat = new THREE.MeshStandardMaterial({ color: '#2a2150', emissive: '#a78bfa', emissiveIntensity: 0.12, roughness: 0.85 });
+  const rootMat = new THREE.MeshStandardMaterial({ color: '#3b2a1e', emissive: '#8fb3d9', emissiveIntensity: 0.05, roughness: 0.9 });
   const roots = Array.from({ length: 7 }, (_, i) => {
     const a = (i / 7) * Math.PI * 2 + rng() * 0.4;
     const len = 1.4 + rng() * 1.6;

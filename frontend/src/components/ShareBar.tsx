@@ -1,11 +1,13 @@
-import { Code2, Lock, Share2, Tag } from 'lucide-react';
+import { Code2, Lock, QrCode, Share2, Tag } from 'lucide-react';
 import { useState } from 'react';
+import { QrDialog } from './QrDialog';
 import { toast } from '../state/account';
 
 /** Share a repo's map with teammates (with a rich link preview), embed it in docs, or add a README badge. */
 export function ShareBar({ repoName, score, privateRepo = false }: { repoName: string; score: number; privateRepo?: boolean }) {
   const [badgeOpen, setBadgeOpen] = useState(false);
   const [embedOpen, setEmbedOpen] = useState(false);
+  const [qrOpen, setQrOpen] = useState(false);
   const origin = window.location.origin;
   const link = `${origin}/r/${repoName}`;
   const badge = `[![Architecture map on Sonyx](${origin}/badge/${repoName}.svg)](${link})`;
@@ -46,6 +48,17 @@ export function ShareBar({ repoName, score, privateRepo = false }: { repoName: s
       <button className="btn btn--primary btn--sm" onClick={() => void share()}>
         <Share2 size={14} /> Share
       </button>
+      <button className="btn btn--ghost btn--sm" onClick={() => setQrOpen(true)}>
+        <QrCode size={14} /> QR code
+      </button>
+      {qrOpen && (
+        <QrDialog
+          url={link}
+          title={repoName}
+          subtitle="Scan to walk around this codebase as a 3D city."
+          onClose={() => setQrOpen(false)}
+        />
+      )}
       <button className="btn btn--ghost btn--sm" onClick={() => (setEmbedOpen(!embedOpen), setBadgeOpen(false))} aria-expanded={embedOpen}>
         <Code2 size={14} /> Embed
       </button>

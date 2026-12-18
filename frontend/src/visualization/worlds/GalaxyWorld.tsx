@@ -84,7 +84,7 @@ const coreFragment = /* glsl */ `
   }
 `;
 
-const ARM_COLORS = ['#7dd3fc', '#a78bfa', '#f0abfc', '#5eead4'].map((c) => new THREE.Color(c));
+const ARM_COLORS = ['#cfe3f2', '#9ad1d4', '#f2d16b', '#8fb3d9'].map((c) => new THREE.Color(c));
 const CORE_COLOR = new THREE.Color('#ffe7b8');
 
 function buildSpiral(count: number, radius: number) {
@@ -139,8 +139,8 @@ function buildBelt(count: number, radius: number) {
 
 const NEBULAE = [
   { dir: [-1, 0.35, -0.8], a: '#0f766e', b: '#38bdf8', seed: 1.3, scale: 1.0 },
-  { dir: [0.9, 0.5, -0.6], a: '#7c3aed', b: '#f472b6', seed: 4.1, scale: 1.25 },
-  { dir: [0.2, -0.25, 1], a: '#1d4ed8', b: '#a78bfa', seed: 7.7, scale: 0.9 },
+  { dir: [0.9, 0.5, -0.6], a: '#1b4f80', b: '#ff8a3d', seed: 4.1, scale: 1.25 },
+  { dir: [0.2, -0.25, 1], a: '#1d4ed8', b: '#9ad1d4', seed: 7.7, scale: 0.9 },
   { dir: [-0.6, 0.8, 0.5], a: '#be185d', b: '#fb923c', seed: 2.2, scale: 0.7 },
 ] as const;
 

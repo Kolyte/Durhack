@@ -150,7 +150,7 @@ describe('reviewSummaryMarkdown', () => {
       'https://sonyx.dev/?pr=o/r/pull/1',
     );
     expect(md).toContain('### Review brief: #1 Add retries');
-    expect(md).toContain('**Risk: Low** · ~5–10 min review · 50 changed lines (small)');
+    expect(md).toContain('**Risk: Low** · 5 to 10 min review · 50 changed lines (small)');
     expect(md).toContain('1. `src/api/client.ts`\n2. `src/ui/App.tsx`');
     expect(md).toContain('**Suggested reviewers:** @api-team (owns 1 changed file)');
     expect(md).not.toContain('Could be split');

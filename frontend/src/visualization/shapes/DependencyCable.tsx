@@ -9,8 +9,8 @@ import { PALETTE } from '../palette';
 import { edgeKey, livePositions, pulses } from '../pulseBus';
 
 const SEGMENTS = 24;
-const TEAL = new THREE.Color(PALETTE.teal);
-const LAVENDER = new THREE.Color(PALETTE.lavender);
+const TEAL = new THREE.Color(PALETTE.text);
+const LAVENDER = new THREE.Color(PALETTE.chalk);
 const start = new THREE.Vector3();
 const end = new THREE.Vector3();
 const mid = new THREE.Vector3();

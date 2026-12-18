@@ -9,6 +9,9 @@ export default defineConfig({
     rolldownOptions: {
       input: {
         main: resolve(__dirname, 'index.html'),
+        ranking: resolve(__dirname, 'ranking.html'),
+        wrapped: resolve(__dirname, 'wrapped.html'),
+        battle: resolve(__dirname, 'battle.html'),
       },
     },
   },
@@ -22,7 +25,8 @@ export default defineConfig({
       '/oauth2': { target: 'http://localhost:8080', changeOrigin: false },
       '/login/oauth2': { target: 'http://localhost:8080', changeOrigin: false },
       // Share links, README badges and link-preview images are served by the backend.
-      '^/r/': { target: 'http://localhost:8080' },
+      '^/(r|w)/': { target: 'http://localhost:8080' },
+      '^/wrapped/?$': { target: 'http://localhost:8080' },
       '/badge/': { target: 'http://localhost:8080' },
       '/og/': { target: 'http://localhost:8080' },
     },

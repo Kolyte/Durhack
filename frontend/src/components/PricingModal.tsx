@@ -48,11 +48,11 @@ export function PricingModal() {
             </ul>
             {me.pro ? (
               <button className="btn btn--ghost btn--block" disabled={busy} onClick={() => manageSubscription()}>
-                You're on Team · Manage subscription
+                You're on Team. Manage subscription
               </button>
             ) : me.signedIn ? (
               <button className="btn btn--accent btn--block" disabled={busy} onClick={() => upgrade()}>
-                {busy ? 'Opening checkout…' : `Upgrade${me.priceLabel ? ` · ${me.priceLabel}` : ''}`}
+                {busy ? 'Opening checkout…' : `Upgrade${me.priceLabel ? ` for ${me.priceLabel}` : ''}`}
               </button>
             ) : (
               <button className="btn btn--accent btn--block" onClick={() => signIn('upgrade')}>

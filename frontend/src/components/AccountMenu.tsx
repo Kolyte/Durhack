@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { CreditCard, Github, Lock, LogOut, Sparkles, Unlock } from 'lucide-react';
+import { CreditCard, Github, Lock, LogOut, Unlock, Users } from 'lucide-react';
 import { accountStore, connectPrivateRepos, disconnectPrivateRepos, manageSubscription, openPricing, signIn, signOut } from '../state/account';
 import { useStore } from '../state/store';
 
@@ -52,7 +52,7 @@ export function AccountMenu({ compact = false }: { compact?: boolean }) {
           </div>
           {me.billingEnabled && !me.pro && (
             <button role="menuitem" className="btn btn--primary btn--block account__item" onClick={() => (setOpen(false), openPricing())}>
-              <Sparkles size={16} /> Upgrade to Team
+              <Users size={16} /> Upgrade to Team
             </button>
           )}
           <div className="account__items">

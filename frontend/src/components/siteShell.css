@@ -8,7 +8,7 @@ body,
 }
 
 body {
-  background: radial-gradient(1200px 420px at 50% -10%, rgba(60, 207, 191, 0.06), transparent 60%), var(--bg);
+  background: var(--bg);
   background-attachment: fixed;
 }
 

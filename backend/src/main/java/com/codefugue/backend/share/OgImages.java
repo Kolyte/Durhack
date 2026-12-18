@@ -32,6 +32,33 @@ final class OgImages {
     private OgImages() {
     }
 
+    static byte[] wrappedCard(String login, String name, String genre, String persona, int score, long stars, int repos) throws Exception {
+        BufferedImage img = new BufferedImage(W, H, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = canvas(img);
+        g.setColor(TEAL);
+        g.setFont(font(Font.BOLD, 30));
+        g.drawString("◈ SONYX WRAPPED", 70, 95);
+        g.setColor(Color.WHITE);
+        String who = name == null || name.isBlank() ? "@" + login : name;
+        g.setFont(fit(g, who, Font.BOLD, 56, 1000));
+        g.drawString(who, 70, 180);
+        boolean known = genre != null;
+        g.setColor(new Color(0xfbcfe8));
+        g.setFont(font(Font.BOLD, 32));
+        g.drawString(known ? "My code sounds like" : "What does your code sound like?", 70, 280);
+        g.setColor(Color.WHITE);
+        String headline = known ? genre : "Your year in sound";
+        g.setFont(fit(g, headline, Font.BOLD, 110, 1060));
+        g.drawString(headline, 64, 400);
+        g.setColor(MUTED);
+        g.setFont(font(Font.PLAIN, 32));
+        g.drawString(known ? persona + " · " + repos + " repos · " + compact(stars) + " ★ · score " + score
+                : "Languages become genres. Your biggest repo is the hit.", 70, 460);
+        equalizer(g, 70, 560, 1060, 60);
+        footer(g);
+        return png(img);
+    }
+
     static byte[] repoCard(String repo, RankingEntry entry) throws Exception {
         BufferedImage img = new BufferedImage(W, H, BufferedImage.TYPE_INT_RGB);
         Graphics2D g = canvas(img);

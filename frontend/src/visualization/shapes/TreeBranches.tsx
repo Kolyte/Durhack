@@ -10,7 +10,7 @@ const UP = new THREE.Vector3(0, 1, 0);
 /** Shared bark material (kept for the app's lifetime so its shader is compiled only once). */
 let bark: THREE.MeshStandardMaterial | null = null;
 const getBark = () =>
-  (bark ??= new THREE.MeshStandardMaterial({ color: '#2a2150', emissive: '#a78bfa', emissiveIntensity: 0.12, roughness: 0.85 }));
+  (bark ??= new THREE.MeshStandardMaterial({ color: '#3b2a1e', emissive: '#8fb3d9', emissiveIntensity: 0.05, roughness: 0.9 }));
 
 export function TreeBranches({ branches, visible = true }: { branches: Branch[]; visible?: boolean }) {
   const material = getBark();

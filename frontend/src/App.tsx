@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pause, Play, Route, Volume2, X } from 'lucide-react';
 import { LogoMark } from './components/Logo';
-import { submitHealth } from './api/health';
+import { submitRanking } from './api/rankings';
+import { PRESETS, type PresetId } from './audio/presets';
 import { audioEngine, engineStore } from './audio/AudioEngine';
 import { FileInspector } from './components/FileInspector';
 import { HoverTooltip } from './components/HoverTooltip';
@@ -96,7 +97,7 @@ export default function App() {
       audioEngine.loadComposition(model, dna);
       // A pull request's head commit isn't the repo's own state, so it doesn't update the badge.
       if (!meta.privateRepo && !reviewStore.get().pr) {
-        void submitHealth(meta, dna);
+        void submitRanking(meta, dna);
         rememberRepo(meta.repoName, sonyxScore(dna));
       }
     }
@@ -144,9 +145,9 @@ export default function App() {
   // The tab title names the open repository or pull request (useful with several tabs, and in browser history).
   useEffect(() => {
     document.title = pr
-      ? `#${pr.number} ${pr.title} · Sonyx`
+      ? `#${pr.number} ${pr.title} | Sonyx`
       : meta?.repoName
-        ? `${meta.repoName} · Sonyx`
+        ? `${meta.repoName} | Sonyx`
         : 'Sonyx: architecture maps and pull request review';
   }, [meta?.repoName, pr]);
 
@@ -168,6 +169,12 @@ export default function App() {
     const target = params.get('pr') ?? params.get('repo');
     if (!target || autoComposed.current) return;
     autoComposed.current = true;
+    // Links from Wrapped pick a music style (?preset=techno): those people came for the sound, so it starts on.
+    const preset = params.get('preset');
+    if (preset && preset in PRESETS) {
+      audioEngine.setPreset(preset as PresetId);
+      audioEngine.setMuted(false);
+    }
     void onCompose(target, false);
     // Some browsers allow audio here (e.g. after interacting with the site); only hint if they don't.
     audioEngine.unlock().then(() => setNeedsSound(false), () => {});

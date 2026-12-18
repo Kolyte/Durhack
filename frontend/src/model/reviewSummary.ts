@@ -6,7 +6,7 @@ const RISK_LABEL = { low: 'Low', medium: 'Medium', high: 'High' } as const;
 const MAX_LISTED = 15;
 
 export function minutesLabel([lo, hi]: [number, number]): string {
-  return lo === hi ? `~${lo} min` : `~${lo}–${hi} min`;
+  return lo === hi ? `about ${lo} min` : `${lo} to ${hi} min`;
 }
 
 /** A Markdown review brief to paste into the pull request or the team chat. */

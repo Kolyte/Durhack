@@ -9,7 +9,7 @@ import { PALETTE } from '../palette';
 import { liveHubPositions, pulses, readDecay } from '../pulseBus';
 import { createCoronaMaterial } from './glow';
 
-const HUB_COLORS = [PALETTE.teal, PALETTE.lavender, PALETTE.cyan, PALETTE.pink];
+const HUB_COLORS = PALETTE.districts;
 
 /** A directory: a glowing plaza in Code City, a star in the Dependency Galaxy. Lights up on chords. */
 export const DirectoryHub = memo(function DirectoryHub({

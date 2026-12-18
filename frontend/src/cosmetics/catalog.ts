@@ -67,6 +67,8 @@ export interface Visual {
 const NEON_RAMP = null;
 
 export const SKINS: Record<string, SkinDef & Visual> = {
+  // Matte, like a card model on a site plan; colour comes from the heat scale, not from glow.
+  'skin.survey': { windows: 'grid', ramp: null, wall: null, roughness: 0.85, metalness: 0.1, glow: 0.55, scroll: 0, icon: Building2, swatch: '#f2d16b' },
   'skin.neon': { windows: 'grid', ramp: NEON_RAMP, wall: null, roughness: 0.55, metalness: 0.5, glow: 1, scroll: 0, icon: Lightbulb, swatch: 'linear-gradient(135deg,#2dd4bf,#38bdf8,#a78bfa,#f472b6)' },
   'skin.cyberpunk': { windows: 'scan', ramp: ['#22d3ee', '#818cf8', '#e879f9', '#ff2bd6'], wall: '#120a24', roughness: 0.25, metalness: 0.8, glow: 1.45, scroll: 0, icon: Cpu, swatch: 'linear-gradient(135deg,#0f0524,#ff2bd6 55%,#22d3ee)' },
   'skin.gold': { windows: 'gold', ramp: ['#fde68a', '#fbbf24', '#f59e0b', '#fb923c'], wall: '#8a6a1f', roughness: 0.22, metalness: 0.95, glow: 1.1, scroll: 0, icon: Gem, swatch: 'linear-gradient(135deg,#78350f,#fbbf24 50%,#fef3c7)' },
@@ -103,7 +105,24 @@ const NIGHT: WorldDef = {
   rail: '#a78bfa',
 };
 
+/** The default: a cyanotype site plan. No stars, no glow; the city reads like a model on a drawing. */
+const BLUEPRINT: WorldDef = {
+  ...NIGHT,
+  stars: false,
+  background: '#12345a',
+  fog: '#12345a',
+  asphalt: '#0f2c4f',
+  park: '#1f4f63',
+  parkGlow: '#000000',
+  water: '#0c2a4a',
+  waterGlow: '#1b4f80',
+  canopy: ['#5f9ea0', '#6fb1a7', '#4f8a8b', '#86b8b0'],
+  lamp: '#ff8a3d',
+  rail: '#8fb3d9',
+};
+
 export const WORLDS: Record<string, WorldDef & Visual> = {
+  'world.blueprint': { ...BLUEPRINT, icon: Building2, swatch: '#12345a' },
   'world.night': { ...NIGHT, icon: Moon, swatch: 'radial-gradient(circle at 70% 30%,#334155 0 2px,transparent 3px),linear-gradient(180deg,#060914,#0b1226)' },
   'world.synthwave': {
     ...NIGHT,
@@ -230,7 +249,7 @@ export interface Loadout {
   world: string;
 }
 
-export const DEFAULT_LOADOUT: Loadout = { skin: 'skin.neon', style: 'style.classic', world: 'world.night' };
+export const DEFAULT_LOADOUT: Loadout = { skin: 'skin.survey', style: 'style.classic', world: 'world.blueprint' };
 
 export const skinDef = (id: string) => SKINS[id] ?? SKINS['skin.neon'];
 export const worldDef = (id: string) => WORLDS[id] ?? WORLDS['world.night'];

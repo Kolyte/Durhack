@@ -75,13 +75,13 @@ export function MetricsPanel({ dna, meta, embedded = false }: { dna: CodeDna; me
                 <div className="bar">
                   <div className="bar__fill" style={{ width: `${Math.round(dna[k] * 100)}%` }} />
                 </div>
-                <div className="dna__effect">→ {EFFECT[k]}</div>
+                <div className="dna__effect">{EFFECT[k]}</div>
               </li>
             ))}
           </ul>
           {meta && (
             <p className="note">
-              {meta.stars.toLocaleString()} stars · {dna.analyzedCodeFiles} source files mapped
+              {dna.analyzedCodeFiles} source files mapped, {meta.stars.toLocaleString()} stars on GitHub
             </p>
           )}
           {meta && <ShareBar repoName={meta.repoName} score={score} privateRepo={meta.privateRepo} />}
